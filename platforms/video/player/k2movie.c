@@ -324,21 +324,28 @@ typedef struct k2m_clock {
     double   anchor_media, freq;
     Uint64   anchor_wall;
     Uint64   consumed, consumed_wall;   /* the device's last progress, and when it was seen */
+    Uint64   read_wall;                 /* when the clock was last read */
     int      stalled;                   /* the device stopped taking samples: wall clock from here */
 } k2m_clock;
 
 /* A device that holds queued samples and takes none for this long is not playing (a browser's audio
    context before the page's first click, a backend whose callback never runs). */
 #define K2M_STALL_SECONDS 1.0
+/* The stall is timed only while the player itself keeps reading the clock. A gap this long between
+   readings means the player was held (Android's event pump blocks, with the devices paused, while the
+   app is in the background), and the device's silence across it says nothing. */
+#define K2M_HELD_SECONDS 0.25
 
 static double k2m_now(k2m_clock* c)
 {
     Uint64 wall = SDL_GetPerformanceCounter();
+    int held = c->read_wall && (double)(wall - c->read_wall) / c->freq > K2M_HELD_SECONDS;
+    c->read_wall = wall;
     if (c->dev && c->queued && !c->stalled) {
         Uint64 pending = SDL_GetQueuedAudioSize(c->dev) / (c->channels * sizeof(float));
         if (pending > 0) {
             Uint64 consumed = c->queued - pending;
-            if (consumed != c->consumed || !c->consumed_wall) {
+            if (consumed != c->consumed || !c->consumed_wall || held) {
                 c->consumed = consumed;
                 c->consumed_wall = wall;
             } else if ((double)(wall - c->consumed_wall) / c->freq > K2M_STALL_SECONDS) {
@@ -346,7 +353,8 @@ static double k2m_now(k2m_clock* c)
                 fprintf(stderr, "k2movie: audio device takes no samples; playing on the wall clock\n");
                 c->stalled = 1;
                 SDL_ClearQueuedAudio(c->dev);
-                c->anchor_media = (double)consumed / c->rate + K2M_STALL_SECONDS;
+                /* from where the sound stopped: no burst of frames to catch up the wait */
+                c->anchor_media = (double)consumed / c->rate;
                 c->anchor_wall = wall;
                 return c->anchor_media;
             }
