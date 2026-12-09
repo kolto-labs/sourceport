@@ -42136,8 +42136,10 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const ma_device_co
             var channels   = $1;
             var sampleRate = $2;
             var bufferSize = $3;
-            var pIntermediaryBuffer = $4;
-            var pDevice    = $5;
+            /* k2 (wasm64): a view offset is a Number, and a pointer handed back to a wasm export is a BigInt. */
+            var pIntermediaryBuffer = Number($4);
+            var pBufferArg = ($6 == 8) ? BigInt($4) : $4;
+            var pDevice    = ($6 == 8) ? BigInt($5) : $5;
 
             if (typeof(window.miniaudio) === 'undefined') {
                 return -1;  /* Context not initialized. */
@@ -42185,11 +42187,11 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const ma_device_co
                         }
                     }
 
-                    _ma_device_process_pcm_frames_capture__webaudio(pDevice, bufferSize, pIntermediaryBuffer);
+                    _ma_device_process_pcm_frames_capture__webaudio(pDevice, bufferSize, pBufferArg);
                 }
 
                 if (deviceType == window.miniaudio.device_type.playback || deviceType == window.miniaudio.device_type.duplex) {
-                    _ma_device_process_pcm_frames_playback__webaudio(pDevice, bufferSize, pIntermediaryBuffer);
+                    _ma_device_process_pcm_frames_playback__webaudio(pDevice, bufferSize, pBufferArg);
 
                     for (var iChannel = 0; iChannel < e.outputBuffer.numberOfChannels; ++iChannel) {
                         var outputBuffer = e.outputBuffer.getChannelData(iChannel);
@@ -42227,7 +42229,7 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const ma_device_co
             device.pDevice = pDevice;
 
             return window.miniaudio.track_device(device);
-        }, pConfig->deviceType, channels, sampleRate, periodSizeInFrames, pDevice->webaudio.pIntermediaryBuffer, pDevice);
+        }, pConfig->deviceType, channels, sampleRate, periodSizeInFrames, pDevice->webaudio.pIntermediaryBuffer, pDevice, (int)sizeof(void*));
 
         if (deviceIndex < 0) {
             return MA_FAILED_TO_OPEN_BACKEND_DEVICE;
