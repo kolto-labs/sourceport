@@ -56,3 +56,13 @@ extern "C" int __wrap_SDL_Init(Uint32 flags)
 {
     return __real_SDL_Init(flags & ~SDL_INIT_HAPTIC);
 }
+
+// SDL's browser message box is alert(), called on whichever thread asked. The engine runs on a
+// worker (PROXY_TO_PTHREAD), where alert does not exist, so the call would throw and take the
+// engine's thread with it before the reason is ever shown. The text goes to stderr instead, which
+// the page puts in its log; the caller carries on to its own error path, as after a dismissed box.
+extern "C" int __wrap_SDL_ShowSimpleMessageBox(Uint32, const char* pszTitle, const char* pszMessage, SDL_Window*)
+{
+    fprintf(stderr, "k2: %s: %s\n", pszTitle ? pszTitle : "message", pszMessage ? pszMessage : "");
+    return 0;
+}

@@ -71,6 +71,8 @@ set(K2P_WASM_WRAP SDL_Init SDL_CreateWindow SDL_GL_CreateContext SDL_GL_SetAttri
                   # wasm_webgl.cpp: the GL context calls, answered on the engine's thread instead of SDL's EGL
                   SDL_GL_MakeCurrent SDL_GL_GetCurrentContext SDL_GL_GetCurrentWindow SDL_GL_DeleteContext
                   SDL_GL_SetSwapInterval SDL_GL_GetDrawableSize SDL_SetWindowFullscreen
+                  # wasm_wrap.cpp: alert() does not exist on the engine's worker thread
+                  SDL_ShowSimpleMessageBox
                   )   # not opendir/readdir/closedir: shim_path defines those only off K2P_MOBILE_HOST
 list(TRANSFORM K2P_WASM_WRAP PREPEND "-Wl,--wrap=")
 target_link_options(${K2P_EXE} PRIVATE
