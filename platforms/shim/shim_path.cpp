@@ -258,10 +258,13 @@ void k2shim_list_dir(const char* pszHostDir, std::vector<std::string>& names)
     }
 }
 
-#ifndef K2P_MOBILE_HOST
+#if !defined(K2P_MOBILE_HOST) || defined(__EMSCRIPTEN__)
 // opendir/readdir/closedir for the engine's own listings (KOTOR 1 walks directories itself, KOTOR II
 // through FindFirstFileA): a relative directory is found case-blind and, with a user layer or mounts,
 // is every layer's copy merged. Absolute paths and every DIR libc made stay libc's.
+// The phones keep libc's: one writable tree, in the case the port installed it. The browser build is
+// a mobile host by its canvas but a desktop by its files: the player's own install, in whatever case
+// their system left it, under a separate user directory that holds the saves and the game in progress.
 namespace {
 struct MergedDir {
     std::vector<struct dirent> entries;

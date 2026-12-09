@@ -73,7 +73,9 @@ set(K2P_WASM_WRAP SDL_Init SDL_CreateWindow SDL_GL_CreateContext SDL_GL_SetAttri
                   SDL_GL_SetSwapInterval SDL_GL_GetDrawableSize SDL_SetWindowFullscreen
                   # wasm_wrap.cpp: alert() does not exist on the engine's worker thread
                   SDL_ShowSimpleMessageBox
-                  )   # not opendir/readdir/closedir: shim_path defines those only off K2P_MOBILE_HOST
+                  # shim_path.cpp: the engine's directory listings, case-blind and with the user directory merged in
+                  opendir readdir closedir
+                  )
 list(TRANSFORM K2P_WASM_WRAP PREPEND "-Wl,--wrap=")
 target_link_options(${K2P_EXE} PRIVATE
   ${K2P_WASM_WRAP}

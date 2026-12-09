@@ -4583,6 +4583,11 @@ LAB_RimFromDir:
         goto LAB_HaveResult;
 #endif
 
+#ifdef K2_HOST_BUILD
+    // The client only closes its load bar on this status, so the load screen stays up with nothing
+    // on record: say which module was not found.
+    fprintf(stderr, "k2: load module: %s not found as a save, .nwm, .mod or .rim\n", moduleName.CStr());
+#endif
     m_pSWSMessage->SendServerToPlayerSaveLoad_Status(pPlayer, 1, 3);
     return 0;
 
@@ -4599,6 +4604,10 @@ LAB_HaveResult:
             operator delete(pFile);
             if (freeSpace < static_cast<unsigned long long>(size))
             {
+#ifdef K2_HOST_BUILD
+                fprintf(stderr, "k2: load module: %s needs %d bytes, %llu free for the game in progress\n",
+                        moduleName.CStr(), size, static_cast<unsigned long long>(freeSpace));
+#endif
                 m_pSWSMessage->SendServerToPlayerSaveLoad_Status(pPlayer, 1, 1);
                 return 0;
             }
