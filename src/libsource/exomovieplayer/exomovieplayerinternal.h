@@ -43,10 +43,16 @@ public:
     int  StartMovie(CExoString const& sMovie);
     void StopMovie();
     void CancelMovie(int, int);
+    // Records the deactivation latch and preserves the first non-forced reason. This is the
+    // recovered K1 PrepareMovieForCancellation body expressed in the C++ class model.
+    void PrepareMovieForCancellation(int);
     // m_bDeactivated is the "a deactivation has been seen" latch and m_nDeactivationArg records the argument of the
     // first one that mattered: an argument of 1 always overwrites, any other only when nothing is
     // recorded yet.
     void OnDeactivation(int);
+    // Translate the movie window's client origin into screen coordinates before a position
+    // message is posted to the movie window.
+    void UpdateWindowPosition(RECT*);
     void PlayMoviesAsync(CExoArrayList<CExoString> const& movies, int bLoop,
                          CExoArrayList<int> const* pChapters);
     void ShowFadePanel();

@@ -526,9 +526,29 @@ void CExoMoviePlayerInternal::CancelMovie(int nMovie, int bImmediate)
 
 void CExoMoviePlayerInternal::OnDeactivation(int a)
 {
+    PrepareMovieForCancellation(a);
+}
+
+void CExoMoviePlayerInternal::PrepareMovieForCancellation(int a)
+{
     m_bDeactivated = 1;
     if (a == 1 || m_nDeactivationArg == 0)
         m_nDeactivationArg = a;
+}
+
+void CExoMoviePlayerInternal::UpdateWindowPosition(RECT* pRect)
+{
+    if (m_movieWindow == 0 || pRect == 0)
+        return;
+
+    POINT point;
+    point.x = pRect->left;
+    point.y = pRect->top;
+    if (ClientToScreen(m_movieWindow, &point) != 0)
+    {
+        pRect->left = point.x;
+        pRect->top = point.y;
+    }
 }
 
 void CExoMoviePlayerInternal::UnpauseMovie()
