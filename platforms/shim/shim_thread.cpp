@@ -107,7 +107,8 @@ void* CreateThread(void* /*pSecAttr*/, uint64_t nStackSize, uint64_t (*pfnStart)
     Start64* pStart = new Start64{pfnStart, pParam};
     ThreadHANDLE* p = new ThreadHANDLE(RunStart64, pStart, static_cast<unsigned int>(nStackSize), false,
                                        (dwFlags & 4) != 0);
-    if (!p->m_hThread) delete pStart;   // no thread was made, so RunStart64 never runs
+    // pStart belongs to RunStart64 from here on. It is not freed here when no thread was made:
+    // m_hThread is also cleared by a thread that has already ended, and that one freed it itself.
     if (pThreadId) *pThreadId = p->m_hThread ? p->m_nId : 0;
     return p->m_hThread ? p : 0;
 }
