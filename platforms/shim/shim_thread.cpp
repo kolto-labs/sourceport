@@ -81,6 +81,19 @@ bool IsHandle(void* h) { return h != 0 && h != reinterpret_cast<void*>(-1); }
     __builtin_unreachable();   // winpthreads and compat/include-msvc declare pthread_exit without noreturn
 }
 
+// A thread procedure of the engine's type and its argument, run by ThreadHANDLE through RunStart64.
+struct Start64 {
+    uint64_t (*pfnStart)(void*);
+    void* pParam;
+};
+
+unsigned int RunStart64(void* p)
+{
+    Start64 start = *static_cast<Start64*>(p);
+    delete static_cast<Start64*>(p);
+    return static_cast<unsigned int>(start.pfnStart(start.pParam));
+}
+
 } // namespace
 
 K2_WIN32_API_BEGIN
@@ -89,9 +102,13 @@ void* CreateThread(void* /*pSecAttr*/, uint64_t nStackSize, uint64_t (*pfnStart)
                    uint64_t dwFlags, unsigned int* pThreadId)
 {
     // CREATE_SUSPENDED (4) is ThreadHANDLE's runnable gate. The engine's thread procedures return a
-    // 64-bit DWORD_PTR and ThreadHANDLE keeps the low 32 bits.
-    ThreadHANDLE* p = new ThreadHANDLE(reinterpret_cast<unsigned int (*)(void*)>(pfnStart), pParam,
-                                       static_cast<unsigned int>(nStackSize), false, (dwFlags & 4) != 0);
+    // 64-bit DWORD_PTR and ThreadHANDLE keeps the low 32 bits; RunStart64 does the narrowing, since
+    // WebAssembly traps on a routine called through a pointer of another return type.
+    Start64* pStart = new Start64{pfnStart, pParam};
+    ThreadHANDLE* p = new ThreadHANDLE(RunStart64, pStart, static_cast<unsigned int>(nStackSize), false,
+                                       (dwFlags & 4) != 0);
+    // pStart belongs to RunStart64 from here on. It is not freed here when no thread was made:
+    // m_hThread is also cleared by a thread that has already ended, and that one freed it itself.
     if (pThreadId) *pThreadId = p->m_hThread ? p->m_nId : 0;
     return p->m_hThread ? p : 0;
 }

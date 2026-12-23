@@ -18,6 +18,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __EMSCRIPTEN_PTHREADS__
+#include <emscripten/proxying.h>
+#include <emscripten/threading.h>
+#endif
 
 /* ---- GL entry points, all through SDL_GL_GetProcAddress ---------------------------------------- */
 
@@ -319,15 +323,42 @@ typedef struct k2m_clock {
     Uint64   queued;                    /* sample frames ever queued */
     double   anchor_media, freq;
     Uint64   anchor_wall;
+    Uint64   consumed, consumed_wall;   /* the device's last progress, and when it was seen */
+    Uint64   read_wall;                 /* when the clock was last read */
+    int      stalled;                   /* the device stopped taking samples: wall clock from here */
 } k2m_clock;
+
+/* A device that holds queued samples and takes none for this long is not playing (a browser's audio
+   context before the page's first click, a backend whose callback never runs). */
+#define K2M_STALL_SECONDS 1.0
+/* The stall is timed only while the player itself keeps reading the clock. A gap this long between
+   readings means the player was held (Android's event pump blocks, with the devices paused, while the
+   app is in the background), and the device's silence across it says nothing. */
+#define K2M_HELD_SECONDS 0.25
 
 static double k2m_now(k2m_clock* c)
 {
     Uint64 wall = SDL_GetPerformanceCounter();
-    if (c->dev && c->queued) {
+    int held = c->read_wall && (double)(wall - c->read_wall) / c->freq > K2M_HELD_SECONDS;
+    c->read_wall = wall;
+    if (c->dev && c->queued && !c->stalled) {
         Uint64 pending = SDL_GetQueuedAudioSize(c->dev) / (c->channels * sizeof(float));
         if (pending > 0) {
-            c->anchor_media = (double)(c->queued - pending) / c->rate;
+            Uint64 consumed = c->queued - pending;
+            if (consumed != c->consumed || !c->consumed_wall || held) {
+                c->consumed = consumed;
+                c->consumed_wall = wall;
+            } else if ((double)(wall - c->consumed_wall) / c->freq > K2M_STALL_SECONDS) {
+                /* the picture goes on without the sound, rather than waiting on it for ever */
+                fprintf(stderr, "k2movie: audio device takes no samples; playing on the wall clock\n");
+                c->stalled = 1;
+                SDL_ClearQueuedAudio(c->dev);
+                /* from where the sound stopped: no burst of frames to catch up the wait */
+                c->anchor_media = (double)consumed / c->rate;
+                c->anchor_wall = wall;
+                return c->anchor_media;
+            }
+            c->anchor_media = (double)consumed / c->rate;
             c->anchor_wall = wall;
             return c->anchor_media;
         }
@@ -340,6 +371,7 @@ static void k2m_pause(k2m_clock* c, int paused)
 {
     if (paused) c->anchor_media = k2m_now(c);
     else c->anchor_wall = SDL_GetPerformanceCounter();
+    c->consumed_wall = 0;   /* a paused device takes no samples: time its progress afresh */
     if (c->dev) SDL_PauseAudioDevice(c->dev, paused);
 }
 
@@ -460,7 +492,7 @@ static int k2m_decode(k2m_player* p)
     for (unsigned t = 0; t < p->info.audio_tracks; ++t) {
         int n;
         while ((n = k2bink_decode_audio(p->bink, (int)t, p->abuf, K2M_ABUF)) > 0) {
-            if (!p->clock.dev || (int)t != p->track) continue;   /* drain the other tracks */
+            if (!p->clock.dev || p->clock.stalled || (int)t != p->track) continue;   /* drain the rest */
             unsigned ch = p->clock.channels;
             for (int i = 0; i < n * (int)ch; ++i) p->abuf[i] *= p->volume;
             SDL_QueueAudio(p->clock.dev, p->abuf, (Uint32)(n * ch * sizeof(float)));
@@ -491,12 +523,13 @@ static int k2m_wait(k2m_player* p, k2m_input* in, double due, int64_t shown_inde
     }
 }
 
-static int k2m_audio_open(k2m_player* p)
+/* The device, opened and closed on the calling thread. */
+static void k2m_audio_open_here(void* user)
 {
-    if (p->track < 0 || (unsigned)p->track >= p->info.audio_tracks) return 0;
+    k2m_player* p = (k2m_player*)user;
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
         fprintf(stderr, "k2movie: no audio: %s\n", SDL_GetError());
-        return 0;
+        return;
     }
     SDL_AudioSpec want, have;
     memset(&want, 0, sizeof want);
@@ -508,19 +541,48 @@ static int k2m_audio_open(k2m_player* p)
     if (!p->clock.dev) {
         fprintf(stderr, "k2movie: no audio device: %s\n", SDL_GetError());
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        return 0;
+        return;
     }
     p->clock.rate = (unsigned)want.freq;
     p->clock.channels = want.channels;
+}
+
+static void k2m_audio_close_here(void* user)
+{
+    k2m_player* p = (k2m_player*)user;
+    SDL_CloseAudioDevice(p->clock.dev);
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    p->clock.dev = 0;
+}
+
+/* In a browser, SDL's audio driver keeps its state (the AudioContext, the device's node) in the
+   page's JavaScript, and its calls from a worker find none of it there: the open throws and takes
+   the calling thread with it. So with threads the device is opened and closed on the page's thread;
+   its callback runs there too. Queueing and the queue's size are SDL's own C and stay on the
+   caller's thread. Returns 0 when the call could not be made. */
+static int k2m_audio_call(void (*fn)(void*), k2m_player* p)
+{
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (!emscripten_is_main_runtime_thread())
+        return emscripten_proxy_sync(emscripten_proxy_get_system_queue(),
+                                     emscripten_main_runtime_thread_id(), fn, p);
+#endif
+    fn(p);
     return 1;
+}
+
+static int k2m_audio_open(k2m_player* p)
+{
+    if (p->track < 0 || (unsigned)p->track >= p->info.audio_tracks) return 0;
+    if (!k2m_audio_call(k2m_audio_open_here, p))
+        fprintf(stderr, "k2movie: no audio: the page's thread took no call\n");
+    return p->clock.dev != 0;
 }
 
 static void k2m_audio_close(k2m_player* p)
 {
     if (!p->clock.dev) return;
-    SDL_CloseAudioDevice(p->clock.dev);
-    SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    p->clock.dev = 0;
+    if (!k2m_audio_call(k2m_audio_close_here, p)) p->clock.dev = 0;
 }
 
 static int k2m_gl_setup(k2m_player* p, const k2movie_opts* o)

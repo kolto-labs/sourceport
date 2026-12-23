@@ -134,6 +134,12 @@ void* CreateThread(void* pSecAttr, unsigned int nStackSize, int (*pStart)(void*)
     if (!h) delete p;
     return h;
 }
+// The tree's own thread procs already have the shim's type and need no trampoline.
+void* CreateThread64(void* pSecAttr, uint64_t nStackSize, uint64_t (*pStart)(void*), void* pParam,
+                     uint64_t nFlags, unsigned int* pId)
+{
+    return k2c_CreateThread(pSecAttr, nStackSize, pStart, pParam, nFlags, pId);
+}
 unsigned int ResumeThread(void* h) { return static_cast<unsigned int>(k2c_ResumeThread(h)); }
 unsigned int SuspendThread(void* h) { return static_cast<unsigned int>(k2c_SuspendThread(h)); }
 int SetThreadPriority(void*, int) { return 1; }

@@ -11,10 +11,7 @@
     X(SDL_CreateWindow) X(SDL_GL_CreateContext) X(SDL_GL_SetAttribute) X(SDL_GL_SwapWindow)    \
     X(SDL_GetDisplayMode) X(SDL_JoystickOpen) X(SDL_PollEvent)                                \
     X(fopen) X(stat) X(access) X(remove) X(rename) X(unlink) X(chmod) X(mkdir) X(rmdir)        \
-    X(chdir)
-// Looked up by name but not wrapped: shim_path defines these only off K2P_MOBILE_HOST, so on wasm the
-// shim's own directory listing calls libc directly.
-#define K2P_UNWRAPPED(X) X(opendir) X(readdir) X(closedir)
+    X(chdir) X(opendir) X(readdir) X(closedir)
 
 #define K2P_DECLARE(n) extern "C" decltype(::n) __real_##n;
 K2P_REALS(K2P_DECLARE)
@@ -38,11 +35,10 @@ extern "C" void* k2p_real(const char* pszName)
     for (const auto& w : s_web)
         if (strcmp(w.name, pszName) == 0) return w.fn;
 #define K2P_ENTRY(n) {#n, reinterpret_cast<void*>(&__real_##n)},
-#define K2P_LIBC(n) {#n, reinterpret_cast<void*>(&::n)},
     static const struct {
         const char* name;
         void* fn;
-    } s_reals[] = {K2P_REALS(K2P_ENTRY) K2P_UNWRAPPED(K2P_LIBC)};
+    } s_reals[] = {K2P_REALS(K2P_ENTRY)};
     for (const auto& r : s_reals)
         if (strcmp(r.name, pszName) == 0) return r.fn;
     return 0;
@@ -55,4 +51,14 @@ extern "C" int __real_SDL_Init(Uint32 flags);
 extern "C" int __wrap_SDL_Init(Uint32 flags)
 {
     return __real_SDL_Init(flags & ~SDL_INIT_HAPTIC);
+}
+
+// SDL's browser message box is alert(), called on whichever thread asked. The engine runs on a
+// worker (PROXY_TO_PTHREAD), where alert does not exist, so the call would throw and take the
+// engine's thread with it before the reason is ever shown. The text goes to stderr instead, which
+// the page puts in its log; the caller carries on to its own error path, as after a dismissed box.
+extern "C" int __wrap_SDL_ShowSimpleMessageBox(Uint32, const char* pszTitle, const char* pszMessage, SDL_Window*)
+{
+    fprintf(stderr, "k2: %s: %s\n", pszTitle ? pszTitle : "message", pszMessage ? pszMessage : "");
+    return 0;
 }
