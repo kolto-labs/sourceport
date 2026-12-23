@@ -242,13 +242,15 @@ inline void* GetCurrentProcess_Win32()
 {
     return GetCurrentProcess();
 }
-// K1's thread procs return a 64-bit DWORD and CreateThread takes a 32-bit one: the routine is passed
-// as is.
+// K1's thread procs return a 64-bit DWORD and K1's CreateThread takes one that returns int. The
+// routine goes to the shim under its own type (platforms/k1/k1port.cpp): WebAssembly checks the
+// type of every indirect call, so a routine called through a pointer of another return type traps.
+void* CreateThread64(void* pSecAttr, uint64_t nStackSize, uint64_t (*pStart)(void*), void* pParam,
+                     uint64_t nFlags, unsigned int* pThreadId);
 inline void* CreateThread(void* pSecAttr, uint64_t nStackSize, uint64_t (*pStart)(void*),
                           void* pParam, uint64_t nFlags, unsigned int* pThreadId)
 {
-    return CreateThread(pSecAttr, static_cast<unsigned int>(nStackSize), reinterpret_cast<int (*)(void*)>(reinterpret_cast<void (*)()>(pStart)), pParam,
-                        static_cast<unsigned int>(nFlags), pThreadId);
+    return CreateThread64(pSecAttr, nStackSize, pStart, pParam, nFlags, pThreadId);
 }
 #else
 K2_WIN32_API_BEGIN
