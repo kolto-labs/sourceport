@@ -235,9 +235,11 @@ Usage:
   tools/lint_idiom.py --tag [path...]      append '// TODO: idiom' to untagged lines
   tools/lint_idiom.py --selftest           each fixture classifies alike in C-style and named-cast spelling
 """
+import os
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -911,6 +913,113 @@ def collect_fnptr_typedefs():
                 continue                   # a legit type alias in real use
             findings.setdefault(path, []).append((lineno, raw, tagged))
     return findings
+
+
+# Lint classes that gate distance output in match.py: every one is a "the model is still
+# wrong" class — A/B raw offsets, C Unk-ptr arithmetic, D _pad writes, E duplicate class
+# definitions, F raw vtable dispatch.
+SUPPRESS_CLASSES = set("ABCDEF")
+
+
+class LintVerdict(NamedTuple):
+    """Structured lint verdict owning class-H gating, dup findings, and fn-ptr typedefs."""
+    findings: list        # [(path, lineno, classes, raw, tagged)] excluding H-only rows
+    untagged: list        # subset of `findings` with tagged == False
+    h_count: int          # count of class-H (m_Unk placeholder field) findings
+    suppress_distances: bool
+    by_file: dict | None = None
+
+
+def lint_tu(src_path, *, dups=None, fnptr_typedefs=None):
+    """Structured lint verdict for one TU (.cpp + sibling headers + home-dir E and G findings).
+
+    Owns class-H gating (excluded from `findings`/`untagged`, counted in `h_count`),
+    `collect_dups()` (class E), and `collect_fnptr_typedefs()` (class G).
+    """
+    p = Path(src_path)
+    homes = home_dirs(p)
+    files = [p]
+    for d in homes:
+        if d.is_dir():
+            for h in sorted(d.glob("*.h")):
+                try:
+                    files.append(Path(os.path.relpath(h)))
+                except ValueError:
+                    files.append(h)
+
+    merged = {}  # resolved path -> (display_path, {lineno: [classes_set, raw, tagged]})
+    h_count = 0
+
+    def _add(f, lineno, classes, raw, tagged):
+        nonlocal h_count
+        if "H" in classes:
+            h_count += 1
+        if set(classes) == {"H"}:
+            return
+        key = f.resolve()
+        display, by_line = merged.setdefault(key, (f, {}))
+        if lineno in by_line:
+            entry = by_line[lineno]
+            entry[0] |= set(classes)
+            entry[2] = entry[2] or tagged
+        else:
+            by_line[lineno] = [set(classes), raw, tagged]
+
+    for f in files:
+        for lineno, classes, raw, tagged in scan_file(f):
+            _add(f, lineno, classes, raw, tagged)
+
+    if dups is None:
+        dups, _ = collect_dups()
+    for f, drows in dups.items():
+        if home_dir(f) in homes:
+            for lineno, raw, tagged in drows:
+                _add(f, lineno, ["E"], raw, tagged)
+
+    if fnptr_typedefs is None:
+        fnptr_typedefs = collect_fnptr_typedefs()
+    for f, grows in fnptr_typedefs.items():
+        if home_dir(f) in homes:
+            for lineno, raw, tagged in grows:
+                _add(f, lineno, ["G"], raw, tagged)
+
+    findings = []
+    for display, by_line in merged.values():
+        for lineno in sorted(by_line):
+            cls_set, raw, tagged = by_line[lineno]
+            findings.append((display, lineno, sorted(cls_set), raw, tagged))
+
+    untagged = [r for r in findings if not r[4]]
+    suppress = any(set(r[2]) & SUPPRESS_CLASSES for r in findings)
+    return LintVerdict(
+        findings=findings,
+        untagged=untagged,
+        h_count=h_count,
+        suppress_distances=suppress,
+    )
+
+
+def lint_repo(*, all_findings=None):
+    """Structured lint verdict for the whole repository, owning class-H gating."""
+    by_file = collect() if all_findings is None else all_findings
+    findings = []
+    h_count = 0
+    for path, rows in by_file.items():
+        for lineno, classes, raw, tagged in rows:
+            if "H" in classes:
+                h_count += 1
+            if set(classes) == {"H"}:
+                continue
+            findings.append((path, lineno, classes, raw, tagged))
+    untagged = [r for r in findings if not r[4]]
+    suppress = any(set(r[2]) & SUPPRESS_CLASSES for r in findings)
+    return LintVerdict(
+        findings=findings,
+        untagged=untagged,
+        h_count=h_count,
+        suppress_distances=suppress,
+        by_file=by_file,
+    )
 
 
 def collect():
