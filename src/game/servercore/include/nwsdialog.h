@@ -207,6 +207,11 @@ public:
     // Resolves one stunt model to its client-side object id; an out-of-range index yields
     // OBJECT_INVALID. nFlag is an out status.
     unsigned long long GetDialogModel(int nIndex, int& nFlag);
+#if KOTOR1
+    // Returns the active player participant's object id, or OBJECT_INVALID when no participant is
+    // registered.
+    unsigned long long GetPlayerObjectId();
+#endif
     // Removes one participant by object id; returns nonzero while the dialog still has players.
     int  RemovePlayer(unsigned long long objectId);
     // Delivers one player's choice from the reply list. nEntry is the entry index the client is

@@ -3233,6 +3233,22 @@ void CSWGuiStatusSummary::AddCredits(int credits) {
     }
 }
 
+#if KOTOR1
+void CSWGuiStatusSummary::AddXp(int nXP) {
+    if (nXP != 0) {
+        m_nXP += nXP;
+        m_flags |= SUMMARY_DISPLAY_PENDING;
+    }
+}
+
+void CSWGuiStatusSummary::AddStealthXp(int nStealthXP) {
+    if (nStealthXP != 0) {
+        m_nStealthXP += nStealthXP;
+        m_flags |= SUMMARY_DISPLAY_PENDING;
+    }
+}
+#endif
+
 #if !KOTOR1  // K1: no alignment movie or level-up dialog
 // Fire the alignment cinematic's script once.
 void CSWGuiStatusSummary::HandleAlignmentMovie() {

@@ -1211,6 +1211,23 @@ void CExoSoundInternal::SetMusicVolume(float fVolume, int a, int b)
     }
 }
 
+#if KOTOR1
+float CExoSoundInternal::GetMusicVolume(int bRaw)
+{
+    return bRaw ? m_fMusicVolumeRaw : m_fMusicVolume;
+}
+
+float CExoSoundInternal::GetSoundEffectVolume(int bRaw)
+{
+    return bRaw ? m_fSoundEffectVolumeRaw : m_fSoundEffectVolume;
+}
+
+float CExoSoundInternal::GetDialogVolume(int bRaw)
+{
+    return bRaw ? m_fDialogVolumeRaw : m_fDialogVolume;
+}
+#endif
+
 void CExoSoundInternal::AddToPlayingList(CExoSoundSourceInternal* pSource)
 {
     if (!m_lPlaying.Contains(pSource))

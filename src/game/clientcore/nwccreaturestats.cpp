@@ -1329,6 +1329,14 @@ signed char CSWCCreatureStats::GetSkillRank(unsigned short nSkill)
     return m_pSkillRanks[nSkill];
 }
 
+#if KOTOR1
+void CSWCCreatureStats::SetSkillRankBase(unsigned short nSkill, unsigned char nRank)
+{
+    if (nSkill < g_pRules->m_nNumSkills)
+        m_pSkillRanksBase[nSkill] = nRank;
+}
+#endif
+
 void CSWCCreatureStats::ClearFeats()
 {
     while (m_lstFeats.Num() != 0)

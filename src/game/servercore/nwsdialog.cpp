@@ -1419,6 +1419,14 @@ unsigned long long CSWSDialog::GetDialogModel(int nIndex, int& nFlag)
         m_paStuntModels[nIndex].m_sObject);
     return nClientId;
 }
+
+#if KOTOR1
+unsigned long long CSWSDialog::GetPlayerObjectId()
+{
+    return m_lstParticipants.m_pInternal->m_pHead != 0 ? m_oidCurrentPlayer : OBJECT_INVALID;
+}
+#endif
+
 int CSWSDialog::RemovePlayer(unsigned long long objectId)
 {
     CExoLinkedListNode* pNode = m_lstParticipants.GetHeadPos();

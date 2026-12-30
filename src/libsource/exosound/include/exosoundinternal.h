@@ -113,6 +113,11 @@ public:
     void SetMusicVolume(float fVolume, int a, int nChannel);
     void SetSoundEffectVolume(float fVolume, int a);
     void SetDialogVolume(float fVolume, int a);
+#if KOTOR1
+    float GetMusicVolume(int bRaw);
+    float GetSoundEffectVolume(int bRaw);
+    float GetDialogVolume(int bRaw);
+#endif
     void ApplyNewVolume(int a);
     void Test2D3DBias();
     void SetRollOffFactor(float f);
