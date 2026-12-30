@@ -38,7 +38,7 @@ The existing physical recovery `002e94c8_CClientExoApp_SetSendAreaLoadedMessageA
 
 ## Remaining wrapper: supported facts and gap
 
-The original wrapper at ELF `0x1e97c0` calls PLT `0x1d3c70`. That slot's GOT address `0x7ba6a0` and `.rela.plt` entry 6078 resolve `_ZN21CClientExoAppInternal22GetPlayerCharacterNameEv` at ELF `0x200064`. Its 16 bytes match the physical C recovery whose **warehouse** address is `0x300064`.
+The original wrapper at ELF `0x1e97c0` calls PLT `0x1d3c70`. That slot's GOT address `0x7ba6a0` and `.rela.plt` entry 6078 resolve `_ZN21CClientExoAppInternal22GetPlayerCharacterNameEv` at ELF `0x200064`. Its 16 bytes match the cross-build C reference whose **kotorxid** address is `0x300064`.
 
 The callee clears the 32-bit field at `self+0x3c8` and returns `self+0x3d0`. The current internal C++ getter does that, and the wrapper forwards to it. The original wrapper's call frame has no additional observed behavior. The exact original source or flag responsible for retaining that frame remains unknown. No guessed return type, forced no-tail-call attribute, padding, or inline assembly was added.
 
@@ -60,11 +60,11 @@ Compiling the unchanged translation unit with r19c and `-fno-optimize-sibling-ca
 
 ## Further source-specific investigation
 
-The warehouse identifies the original wrapper source file, but its stored `stabs_type` records contain no matching local-variable or function-flag entry. Original K1 code for the seven immediately preceding simple wrappers uses tail branches, making a blanket file-wide explanation unlikely. With the matching r19c compiler, a named local and a redundant conditional still produce the eight-byte tail call; a volatile local produces 40 bytes. All three preserve the 327/328 file score. These experiments do not establish the original source or flag, so no source change was made. See `k1_frame_source_probes.json` for retained inputs, objects and logs.
+The kotorxid identifies the original wrapper source file, but its stored `stabs_type` records contain no matching local-variable or function-flag entry. Original K1 code for the seven immediately preceding simple wrappers uses tail branches, making a blanket file-wide explanation unlikely. With the matching r19c compiler, a named local and a redundant conditional still produce the eight-byte tail call; a volatile local produces 40 bytes. All three preserve the 327/328 file score. These experiments do not establish the original source or flag, so no source change was made. See `k1_frame_source_probes.json` for retained inputs, objects and logs.
 
 ## Original source and debug evidence, 2026-11-04
 
-Neither inspected Android ARM64 image contains debug or STABS sections. The warehouse STABS table has no entry named `GetPlayerCharacterName`. A historical Windows-derived C candidate returns the result through a decompiler-created local; its header says it is an unverified cross-placement at warehouse address `0x002d6e80`, not an independently verified binding to this wrapper at `0x002e97c0`. It cannot establish the original source spelling. The earlier r19c whole-tree report independently records `DIFF_LEN` for this symbol. No source or per-function flag explaining the original call frame was established, and no game code was changed. See `k1_frame_source_evidence_20261104.json`.
+Neither inspected Android ARM64 image contains debug or STABS sections. The kotorxid STABS table has no entry named `GetPlayerCharacterName`. A historical Windows-derived C candidate returns the result through a decompiler-created local; its header says it is an unverified cross-placement at kotorxid address `0x002d6e80`, not an independently verified binding to this wrapper at `0x002e97c0`. It cannot establish the original source spelling. The earlier r19c whole-tree report independently records `DIFF_LEN` for this symbol. No source or per-function flag explaining the original call frame was established, and no game code was changed. See `k1_frame_source_evidence_20261104.json`.
 
 ## Cross-architecture resolution, 2026-11-04
 
@@ -72,7 +72,7 @@ K1 Android ARM32 also uses a frame/call/return for this wrapper, while six immed
 
 ## K1 ARM32 call-frame investigation, 2026-11-04
 
-The real ARM32 wrapper is Thumb at ELF `0x16f8c4` (warehouse `0x17f8c4`, image base `0x10000`) and calls through PLT/GOT to the internal getter. The current source builds it as a 6-byte tail branch in a diagnostic build. A scratch candidate extending the no-tail-call guard to ARM32 emits the original 12-byte frame: the eight non-call bytes match, and an `R_ARM_THM_CALL` relocation plus a separately linked BLX/PLT resolve to the same getter. All other 337 emitted function bodies and their text relocations are identical between the two diagnostic objects.
+The real ARM32 wrapper is Thumb at ELF `0x16f8c4` (kotorxid `0x17f8c4`, image base `0x10000`) and calls through PLT/GOT to the internal getter. The current source builds it as a 6-byte tail branch in a diagnostic build. A scratch candidate extending the no-tail-call guard to ARM32 emits the original 12-byte frame: the eight non-call bytes match, and an `R_ARM_THM_CALL` relocation plus a separately linked BLX/PLT resolve to the same getter. All other 337 emitted function bodies and their text relocations are identical between the two diagnostic objects.
 
 The normal ARM32 translation-unit build fails four layout assertions. Both diagnostic objects suppress all static assertions; consequently this result does not prove valid ARM32 layouts, a production build, or other functions matching the original. The guard was not widened in project code. The graph stores this as a compiler experiment, not a verified C++ representation. See `k1_arm32_callframe_diagnostic_20261104.json` and `k1_arm32_callframe_20261104/` for commands, objects, link output, hashes and limitations. Independent read-only review confirmed the diagnostic comparison.
 
