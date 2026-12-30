@@ -253,6 +253,9 @@ public:
         if (nSkill < g_pRules->m_nNumSkills)
             m_pSkillRanks[nSkill] = nRank;
     }
+#if KOTOR1
+    void SetSkillRankBase(unsigned short nSkill, unsigned char nRank);
+#endif
     static int CheckCustomPortrait(CResRef* pResRef, int nGender);
     CResRef GetPortrait(int nType);
     unsigned char GetSpellsPerDayLeft(unsigned char nClassPos, unsigned char nSpellLevel);

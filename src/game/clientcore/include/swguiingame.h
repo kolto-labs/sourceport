@@ -443,6 +443,10 @@ public:
     CSWGuiStatusSummary(CSWGuiManager* pGuiManager);
     void Clear();
     void AddCredits(int credits);
+#if KOTOR1
+    void AddXp(int nXP);
+    void AddStealthXp(int nStealthXP);
+#endif
     void AddAlignmentShift(char shift);
     // K1 has none of the next six; the four Add* stay declared for CGuiInGame::UpdateStatus.
     void AddInfluenceGained(char nMemberId);

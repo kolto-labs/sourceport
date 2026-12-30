@@ -624,6 +624,12 @@ void CSWSObject::SetOrientation(const Vector& dir) {
     m_updateFlags[0] |= 4u;
 }
 
+#if KOTOR1
+void CSWSObject::SetSpellTargetPosition(const Vector& vPosition) {
+    m_castPosition = vPosition;
+}
+#endif
+
 void CSWSObject::SetDirtyFlag(unsigned int nFlag) {
     m_updateFlags[nFlag >> 5] |= 1u << (nFlag % 32);
 }

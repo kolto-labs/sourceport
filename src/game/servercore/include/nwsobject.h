@@ -346,6 +346,9 @@ public:
     void SetArea(CSWSArea* pArea);
     void SetPosition(const Vector& pos, int a, int b, int c);
     void SetOrientation(const Vector& dir);
+#if KOTOR1
+    void SetSpellTargetPosition(const Vector& vPosition);
+#endif
     void LoadObjectState(CResGFF* pGff, CResStruct* pStruct);
     void LoadEffectList(CResGFF* pGff, CResStruct* pStruct);
     void SaveEffectList(CResGFF* pGff, CResStruct* pStruct);
