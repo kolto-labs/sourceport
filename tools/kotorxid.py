@@ -5,91 +5,25 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict, deque
-import csv
 import json
 from pathlib import Path
-import re
 import sys
-from typing import Any, Iterable
+from typing import Any
 
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "kotorxid"
-
-TSV_TABLES: tuple[tuple[str, str, str], ...] = (
-    ("binaries", "binaries.tsv", "Retail K1/K2 builds"),
-    ("logical_functions", "logical_functions.tsv", "Logical functions"),
-    ("identities", "identities.tsv", "Cross-build identities"),
-    ("logical_call_edges", "logical_call_edges.tsv", "Logical call edges"),
-    ("types", "types.tsv", "Struct/class types"),
-    ("sourceport_crosswalk", "sourceport_crosswalk.tsv", "Sourceport crosswalk rows"),
-    ("recovered_c", "recovered_c.tsv", "Recovered C inventory"),
-    ("shared_k1_targets", "shared_k1_targets.tsv", "Shared K1 targets"),
-    ("unindexed_c_leads", "unindexed_c_leads.tsv", "Unindexed C leads"),
-    ("supplemental_transfers", "supplemental_transfers.tsv", "Supplemental transfer receipts"),
-    ("func_conventions", "func_conventions.tsv", "Calling conventions"),
-    ("type_origins", "type_origins.tsv", "Type provenance origins"),
+from kotorxid_store import (
+    HEX_RE,
+    TSV_TABLES,
+    addr_key,
+    count_tsv_rows,
+    group_rows_by_logical_id,
+    index_by_binary_addr,
+    iter_tsv,
+    load_binaries,
+    normalize_addr,
+    parse_int,
 )
 
-HEX_RE = re.compile(r"^0[xX][0-9a-fA-F]+$")
-
-
-def normalize_addr(addr: str) -> str:
-    """Normalize a hex virtual address to lowercase 0x... without leading zeroes."""
-    raw = (addr or "").strip()
-    if not raw:
-        return ""
-    try:
-        return hex(int(raw, 16))
-    except ValueError:
-        return raw.lower()
-
-
-def parse_int(val: str, default: int = 0) -> int:
-    raw = (val or "").strip()
-    if not raw:
-        return default
-    try:
-        return int(raw)
-    except ValueError:
-        return default
-
-
-def iter_tsv(path: Path) -> Iterable[dict[str, str]]:
-    if not path.is_file():
-        return
-    with path.open("r", encoding="utf-8", newline="") as fh:
-        yield from csv.DictReader(fh, delimiter="\t")
-
-
-def count_tsv_rows(path: Path) -> int:
-    if not path.is_file():
-        return 0
-    with path.open("r", encoding="utf-8", newline="") as fh:
-        total = -1
-        for _ in fh:
-            total += 1
-        return max(total, 0)
-
-
-def load_binaries(data_dir: Path) -> dict[int, dict[str, Any]]:
-    binaries: dict[int, dict[str, Any]] = {}
-    for row in iter_tsv(data_dir / "binaries.tsv"):
-        bid = parse_int(row.get("id", ""), -1)
-        if bid < 0:
-            continue
-        binaries[bid] = {
-            "id": bid,
-            "slug": row.get("slug", ""),
-            "game": row.get("game", ""),
-            "platform": row.get("platform", ""),
-            "variant": row.get("variant", ""),
-            "arch": row.get("arch", ""),
-            "bits": parse_int(row.get("bits", ""), 0),
-            "format": row.get("format", ""),
-            "md5": row.get("md5", ""),
-            "func_count": parse_int(row.get("func_count", ""), 0),
-            "named_count": parse_int(row.get("named_count", ""), 0),
-        }
-    return binaries
+DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "kotorxid"
 
 
 def query_stats(data_dir: Path) -> dict[str, Any]:
@@ -100,7 +34,7 @@ def query_stats(data_dir: Path) -> dict[str, Any]:
         counts[key] = n
         tables.append({"key": key, "file": filename, "label": label, "rows": n})
 
-    binaries = load_binaries(data_dir)
+    binaries = load_binaries(data_dir).by_id
     by_game = Counter(b["game"] for b in binaries.values() if b["game"])
     by_platform = Counter(b["platform"] for b in binaries.values() if b["platform"])
 
@@ -153,7 +87,7 @@ def query_lookup(data_dir: Path, query: str, limit: int = 10) -> dict[str, Any]:
     if not q:
         return {"query": query, "mode": "empty", "total_matches": 0, "results": []}
 
-    binaries = load_binaries(data_dir)
+    binaries = load_binaries(data_dir).by_id
     matched_lids: set[int] = set()
     mangled_lids: set[int] = set()
     mode = "text"
@@ -270,139 +204,147 @@ def query_lookup(data_dir: Path, query: str, limit: int = 10) -> dict[str, Any]:
     if not selected_ids:
         return {"query": query, "mode": mode, "total_matches": 0, "results": []}
 
+    identities_raw = group_rows_by_logical_id(
+        iter_tsv(data_dir / "identities.tsv"),
+        filter_lids=selected_ids,
+    )
     identities_by_lid: dict[int, list[dict[str, Any]]] = defaultdict(list)
     id_keys_needed: set[tuple[int, str]] = set()
-    for row in iter_tsv(data_dir / "identities.tsv"):
-        lid = parse_int(row.get("logical_id", ""), -1)
-        if lid not in selected_ids:
-            continue
-        bid = parse_int(row.get("binary_id", ""), -1)
-        addr = row.get("addr", "")
-        binfo = binaries.get(bid, {})
-        identities_by_lid[lid].append(
-            {
-                "binary_id": bid,
-                "slug": binfo.get("slug", f"binary#{bid}"),
-                "game": binfo.get("game", ""),
-                "platform": binfo.get("platform", ""),
-                "arch": binfo.get("arch", ""),
-                "bits": binfo.get("bits", 0),
-                "addr": addr,
-                "confidence": row.get("confidence", ""),
-                "method": row.get("method", ""),
-            }
-        )
-        id_keys_needed.add((bid, normalize_addr(addr)))
+    for lid, rows in identities_raw.items():
+        for row in rows:
+            bid = parse_int(row.get("binary_id", ""), -1)
+            addr = row.get("addr", "")
+            binfo = binaries.get(bid, {})
+            identities_by_lid[lid].append(
+                {
+                    "binary_id": bid,
+                    "slug": binfo.get("slug", f"binary#{bid}"),
+                    "game": binfo.get("game", ""),
+                    "platform": binfo.get("platform", ""),
+                    "arch": binfo.get("arch", ""),
+                    "bits": binfo.get("bits", 0),
+                    "addr": addr,
+                    "confidence": row.get("confidence", ""),
+                    "method": row.get("method", ""),
+                }
+            )
+            id_keys_needed.add(addr_key(bid, addr))
 
     conventions_by_key: dict[tuple[int, str], dict[str, str]] = {}
     if id_keys_needed:
-        for row in iter_tsv(data_dir / "func_conventions.tsv"):
-            key = (parse_int(row.get("binary_id", ""), -1), normalize_addr(row.get("addr", "")))
-            if key in id_keys_needed:
-                conventions_by_key[key] = {
-                    "binary_id": str(key[0]),
-                    "addr": row.get("addr", ""),
-                    "deco_class": row.get("deco_class", ""),
-                    "stack_bytes": row.get("stack_bytes", ""),
-                    "fastcall_n": row.get("fastcall_n", ""),
-                    "class_source": row.get("class_source", ""),
-                    "n_source": row.get("n_source", ""),
-                }
+        for key, row in index_by_binary_addr(
+            iter_tsv(data_dir / "func_conventions.tsv"),
+            keys_needed=id_keys_needed,
+        ).items():
+            conventions_by_key[key] = {
+                "binary_id": str(key[0]),
+                "addr": row.get("addr", ""),
+                "deco_class": row.get("deco_class", ""),
+                "stack_bytes": row.get("stack_bytes", ""),
+                "fastcall_n": row.get("fastcall_n", ""),
+                "class_source": row.get("class_source", ""),
+                "n_source": row.get("n_source", ""),
+            }
 
     crosswalk_by_lid: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for row in iter_tsv(data_dir / "sourceport_crosswalk.tsv"):
-        lid = parse_int(row.get("logical_id", ""), -1)
-        if lid not in selected_ids:
-            continue
-        crosswalk_by_lid[lid].append(
-            {
-                "game": row.get("game", ""),
-                "mangled": row.get("mangled", ""),
-                "src": row.get("src", ""),
-                "line": parse_int(row.get("line", ""), 0),
-                "elf_addr": row.get("elf_addr", ""),
-                "warehouse_addr": row.get("warehouse_addr", ""),
-                "confidence": row.get("confidence", ""),
-                "method": row.get("method", ""),
-            }
-        )
+    for lid, rows in group_rows_by_logical_id(
+        iter_tsv(data_dir / "sourceport_crosswalk.tsv"),
+        filter_lids=selected_ids,
+    ).items():
+        for row in rows:
+            crosswalk_by_lid[lid].append(
+                {
+                    "game": row.get("game", ""),
+                    "mangled": row.get("mangled", ""),
+                    "src": row.get("src", ""),
+                    "line": parse_int(row.get("line", ""), 0),
+                    "elf_addr": row.get("elf_addr", ""),
+                    "warehouse_addr": row.get("warehouse_addr", ""),
+                    "confidence": row.get("confidence", ""),
+                    "method": row.get("method", ""),
+                }
+            )
 
     recovered_by_lid: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for row in iter_tsv(data_dir / "recovered_c.tsv"):
-        lid = parse_int(row.get("logical_id", ""), -1)
-        if lid not in selected_ids:
-            continue
-        recovered_by_lid[lid].append(
-            {
-                "binary_id": parse_int(row.get("binary_id", ""), -1),
-                "program": row.get("program", ""),
-                "addr": row.get("addr", ""),
-                "name": row.get("name", ""),
-                "size": parse_int(row.get("size", ""), 0),
-                "convention": row.get("convention", ""),
-                "source_sha256": row.get("source_sha256", ""),
-                "verification_status": row.get("verification_status", ""),
-            }
-        )
+    for lid, rows in group_rows_by_logical_id(
+        iter_tsv(data_dir / "recovered_c.tsv"),
+        filter_lids=selected_ids,
+    ).items():
+        for row in rows:
+            recovered_by_lid[lid].append(
+                {
+                    "binary_id": parse_int(row.get("binary_id", ""), -1),
+                    "program": row.get("program", ""),
+                    "addr": row.get("addr", ""),
+                    "name": row.get("name", ""),
+                    "size": parse_int(row.get("size", ""), 0),
+                    "convention": row.get("convention", ""),
+                    "source_sha256": row.get("source_sha256", ""),
+                    "verification_status": row.get("verification_status", ""),
+                }
+            )
 
     transfers_by_lid: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for row in iter_tsv(data_dir / "supplemental_transfers.tsv"):
-        lid = parse_int(row.get("logical_id", ""), -1)
-        if lid not in selected_ids:
-            continue
-        transfers_by_lid[lid].append(
-            {
-                "target_package": row.get("target_package", ""),
-                "target_address": row.get("target_address", ""),
-                "source_gog_address": row.get("source_gog_address", ""),
-                "symbol": row.get("symbol", ""),
-                "basis": row.get("basis", ""),
-                "verdict": row.get("verdict", ""),
-                "source_integrity": row.get("source_integrity", ""),
-                "source_sha256": row.get("source_sha256", ""),
-                "receipt_sha256": row.get("receipt_sha256", ""),
-                "target_image_sha256": row.get("target_image_sha256", ""),
-                "claim": row.get("claim", ""),
-            }
-        )
+    for lid, rows in group_rows_by_logical_id(
+        iter_tsv(data_dir / "supplemental_transfers.tsv"),
+        filter_lids=selected_ids,
+    ).items():
+        for row in rows:
+            transfers_by_lid[lid].append(
+                {
+                    "target_package": row.get("target_package", ""),
+                    "target_address": row.get("target_address", ""),
+                    "source_gog_address": row.get("source_gog_address", ""),
+                    "symbol": row.get("symbol", ""),
+                    "basis": row.get("basis", ""),
+                    "verdict": row.get("verdict", ""),
+                    "source_integrity": row.get("source_integrity", ""),
+                    "source_sha256": row.get("source_sha256", ""),
+                    "receipt_sha256": row.get("receipt_sha256", ""),
+                    "target_image_sha256": row.get("target_image_sha256", ""),
+                    "claim": row.get("claim", ""),
+                }
+            )
 
     shared_k1_by_lid: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for row in iter_tsv(data_dir / "shared_k1_targets.tsv"):
-        lid = parse_int(row.get("logical_id", ""), -1)
-        if lid not in selected_ids:
-            continue
-        shared_k1_by_lid[lid].append(
-            {
-                "game": row.get("game", ""),
-                "mangled": row.get("mangled", ""),
-                "source": row.get("source", ""),
-                "elf_address": row.get("elf_address", ""),
-                "target_address": row.get("target_address", ""),
-                "warehouse_func_id": row.get("warehouse_func_id", ""),
-                "status": row.get("status", ""),
-                "c_representation_ids": row.get("c_representation_ids", ""),
-                "package_c_ids": row.get("package_c_ids", ""),
-            }
-        )
+    for lid, rows in group_rows_by_logical_id(
+        iter_tsv(data_dir / "shared_k1_targets.tsv"),
+        filter_lids=selected_ids,
+    ).items():
+        for row in rows:
+            shared_k1_by_lid[lid].append(
+                {
+                    "game": row.get("game", ""),
+                    "mangled": row.get("mangled", ""),
+                    "source": row.get("source", ""),
+                    "elf_address": row.get("elf_address", ""),
+                    "target_address": row.get("target_address", ""),
+                    "warehouse_func_id": row.get("warehouse_func_id", ""),
+                    "status": row.get("status", ""),
+                    "c_representation_ids": row.get("c_representation_ids", ""),
+                    "package_c_ids": row.get("package_c_ids", ""),
+                }
+            )
 
     leads_by_lid: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for row in iter_tsv(data_dir / "unindexed_c_leads.tsv"):
-        lid = parse_int(row.get("logical_id", ""), -1)
-        if lid not in selected_ids:
-            continue
-        bid = parse_int(row.get("target_binary_id", ""), -1)
-        leads_by_lid[lid].append(
-            {
-                "target_binary_id": bid,
-                "target_slug": binaries.get(bid, {}).get("slug", f"binary#{bid}"),
-                "target_address": row.get("target_address", ""),
-                "target_name": row.get("target_name", ""),
-                "c_representation_id": row.get("c_representation_id", ""),
-                "identity_confidence": row.get("identity_confidence", ""),
-                "identity_method": row.get("identity_method", ""),
-                "status": row.get("status", ""),
-            }
-        )
+    for lid, rows in group_rows_by_logical_id(
+        iter_tsv(data_dir / "unindexed_c_leads.tsv"),
+        filter_lids=selected_ids,
+    ).items():
+        for row in rows:
+            bid = parse_int(row.get("target_binary_id", ""), -1)
+            leads_by_lid[lid].append(
+                {
+                    "target_binary_id": bid,
+                    "target_slug": binaries.get(bid, {}).get("slug", f"binary#{bid}"),
+                    "target_address": row.get("target_address", ""),
+                    "target_name": row.get("target_name", ""),
+                    "c_representation_id": row.get("c_representation_id", ""),
+                    "identity_confidence": row.get("identity_confidence", ""),
+                    "identity_method": row.get("identity_method", ""),
+                    "status": row.get("status", ""),
+                }
+            )
 
     results: list[dict[str, Any]] = []
     for entry in selected:
@@ -410,7 +352,7 @@ def query_lookup(data_dir: Path, query: str, limit: int = 10) -> dict[str, Any]:
         id_list = sorted(identities_by_lid.get(lid, []), key=lambda r: (r["binary_id"], r["addr"]))
         conventions: list[dict[str, Any]] = []
         for ident in id_list:
-            conv = conventions_by_key.get((ident["binary_id"], normalize_addr(ident["addr"])))
+            conv = conventions_by_key.get(addr_key(ident["binary_id"], ident["addr"]))
             if conv:
                 conv_entry = {
                     "binary_id": ident["binary_id"],
@@ -553,7 +495,7 @@ def query_types(data_dir: Path, query: str, limit: int = 25) -> dict[str, Any]:
     if not q_lower:
         return {"query": query, "total_matches": 0, "results": []}
 
-    binaries = load_binaries(data_dir)
+    binaries = load_binaries(data_dir).by_id
     origins_by_key: dict[tuple[int, str], list[dict[str, Any]]] = defaultdict(list)
     for row in iter_tsv(data_dir / "type_origins.tsv"):
         name = row.get("name", "")
@@ -641,7 +583,7 @@ def query_leads(
     limit: int = 25,
     status: str | None = None,
 ) -> dict[str, Any]:
-    binaries = load_binaries(data_dir)
+    binaries = load_binaries(data_dir).by_id
     status_filter = status.strip().lower() if status else ""
     status_counts: Counter[str] = Counter()
     rows: list[dict[str, Any]] = []

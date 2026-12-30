@@ -31,6 +31,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Run unit tests and site checks
+        run: python3 -m unittest discover -s tools -p 'test_*.py' -v && node --test site/catalog_engine.test.mjs && node --check site/app.js
+
       - name: Build kotorxid catalog and C++ stubs
         run: python3 tools/build_kotorxid_site.py --repo . --out _site
 

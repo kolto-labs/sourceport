@@ -138,7 +138,7 @@ class BuildKotorxidSiteTests(unittest.TestCase):
             write_file(
                 repo / "data/kotorxid/func_conventions.tsv",
                 "binary_id\taddr\tdeco_class\tstack_bytes\tfastcall_n\tclass_source\tn_source\n"
-                "13\t0x601a14\tecx\t4\t12\tsame_game\tret_imm\n",
+                "13\t0x00601A14\tecx\t4\t12\tsame_game\tret_imm\n",
             )
             write_file(repo / "src/app.cpp", "// test\nvoid* CExoApp::GetBuf() { return 0; }\n")
             write_file(repo / "site/index.html", "<!doctype html><title>kotorxid</title>")
