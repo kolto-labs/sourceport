@@ -1,0 +1,20 @@
+id	slug	game	platform	variant	arch	bits	format	md5	func_count	named_count
+2	K1__k1_android_ARM64	K1	android	k1_android_ARM64	AARCH64	64	Executable and Linking Format (ELF)	f724a4ce4e3357784a3c1b7945bdefbf	20986	20810
+3	K1__k1_android_ARMEABI	K1	android	k1_android_ARMEABI	ARM	32	Executable and Linking Format (ELF)	7bc653d19ecdd0a7a53064d92ab783a0	23359	23100
+4	K1__k1_iOS_KOTOR.ipa	K1	ios	k1_iOS_KOTOR.ipa	AARCH64	64	Mac OS X Mach-O	ded288ab1775cdf7be11965a95b82270	18530	4126
+5	K1__k1_mac_swkotor.app	K1	mac	k1_mac_swkotor.app	x86	32	Mac OS X Mach-O	df5f025bf1d40dd2cdc76ef5145ad876	27602	27600
+6	K1__k1_win_amazongames_swkotor.exe	K1	win	k1_win_amazongames_swkotor.exe	x86	32	Portable Executable (PE)	a2620900440a958019a401a5ad2351cf	30101	14211
+8	K1__k1_win_gog_swkotor.exe	K1	win	k1_win_gog_swkotor.exe	x86	32	Portable Executable (PE)	9a44891011437deb6536d992bccdfe4b	24242	24127
+9	K1__k1_xbox_default.xbe	K1	xbox	k1_xbox_default.xbe	x86	32	Xbox Executable Format (XBE)	271cd566672b3a30c5a2636d1c5d486d	11395	4367
+13	TSL__k2_android_libkotor2.so_arm64-v8aandroid	K2	android	k2_android_libkotor2.so_arm64-v8aandroid	AARCH64	64	Executable and Linking Format (ELF)	40a172e2eaf791570d5a38e7ff8ed17a	33411	32112
+14	TSL__k2_android_libkotor2.so_armeabi-v7aandroid	K2	android	k2_android_libkotor2.so_armeabi-v7aandroid	ARM	32	Executable and Linking Format (ELF)	877d51dc33aa70d959504ccc9e0fc8ef	40736	38764
+15	TSL__k2_android_libkotor2.so_x86_64android	K2	android	k2_android_libkotor2.so_x86_64android	x86	64	Executable and Linking Format (ELF)	a671ef8938d93b97fff66e39e23534bc	38676	37244
+16	TSL__k2_android_libkotor2.so_x86android	K2	android	k2_android_libkotor2.so_x86android	x86	32	Executable and Linking Format (ELF)	ca39b5c2e081d83efb0eaee576217611	33286	31870
+17	TSL__k2_ios_KOTOR_II.ipa	K2	ios	k2_ios_KOTOR_II.ipa	AARCH64	64	Mac OS X Mach-O	650fb94f1fb647896e80b644290e9205	23014	6293
+18	TSL__k2_linux_swkotor2.elf	K2	linux	k2_linux_swkotor2.elf	x86	32	Executable and Linking Format (ELF)	b3420a36a4385fec8189f37c5d5eaad1	14743	1826
+19	TSL__k2_mac_swkotor2.app	K2	mac	k2_mac_swkotor2.app	x86	32	Mac OS X Mach-O	57d86b1c4a035dee6fead18a8548cfe8	15639	15638
+20	TSL__k2_win_CD_1.0_swkotor2.exe	K2	win	k2_win_CD_1.0_swkotor2.exe	x86	32	Portable Executable (PE)	4a318b515e0e35ba7f289b7764ac1aad	22502	13740
+21	TSL__k2_win_CD_1.0b_swkotor2.exe	K2	win	k2_win_CD_1.0b_swkotor2.exe	x86	32	Portable Executable (PE)	e0fdc77e3f248d621f24d538df687d92	22502	13740
+22	TSL__k2_win_gog_aspyr_swkotor2.exe	K2	win	k2_win_gog_aspyr_swkotor2.exe	x86	32	Portable Executable (PE)	1ffa92993d8015c9bb93ceac96c508c0	26975	25591
+23	TSL__k2_win_steam_aspyr_swkotor2.exe	K2	win	k2_win_steam_aspyr_swkotor2.exe	x86	32	Portable Executable (PE)	2f2d31e21acc6b3d9c5f28c79a28a202	26965	15311
+24	TSL__k2_xbox_default.xbe	K2	xbox	k2_xbox_default.xbe	x86	32	Xbox Executable Format (XBE)	140536d838848edfd9bde7d9a45c849d	10477	594
