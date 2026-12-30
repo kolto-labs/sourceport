@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>kotorxid Explorer</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <strong>kotorxid Explorer</strong>
+      <span id="corpus-stats" class="muted">Loading catalog…</span>
+    </div>
+    <div class="search-wrap">
+      <input id="search-input" type="search" autocomplete="off" spellcheck="false"
+        placeholder="Search symbol, class, #logicalId, 0xVA, src path… (/ or Ctrl+K)"
+        aria-label="Search functions">
+      <div class="mode-toggle" role="tablist" aria-label="Search mode">
+        <button id="mode-lookup" class="active" data-mode="lookup" type="button">Quick</button>
+        <button id="mode-code" data-mode="code" type="button">C++ Full-Text</button>
+      </div>
+    </div>
+    <nav class="top-links">
+      <a id="repo-link" href="https://github.com/kolto-labs/sourceport" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="filters" aria-label="Filters">
+    <div id="game-pills" class="pills"></div>
+    <select id="class-filter" aria-label="Filter by class">
+      <option value="">All classes</option>
+    </select>
+    <span id="query-perf" class="muted perf"></span>
+  </section>
+
+  <main class="layout">
+    <aside class="pane pane-list" aria-label="Function results">
+      <div class="pane-head"><span id="result-count">0 functions</span></div>
+      <div id="result-list" class="list"></div>
+      <button id="show-more" class="show-more" type="button" hidden>Show more</button>
+    </aside>
+
+    <section class="pane pane-viewer" aria-label="Function and source viewer">
+      <div id="viewer-head" class="viewer-head">
+        <div class="viewer-title muted">Select a logical function from the list or press <code>/</code> to search.</div>
+      </div>
+      <div id="viewer-body" class="viewer-body">
+        <div class="empty-state">
+          <h2>Cross-build KotOR function identity &amp; sourceport explorer</h2>
+          <ul>
+            <li><strong>Quick mode:</strong> instant in-memory lookup across 58k+ logical functions by name, class, mangled symbol, <code>0x</code> address, <code>#logicalId</code>, or <code>src/</code> file.</li>
+            <li><strong>C++ Full-Text mode:</strong> Pagefind WASM search across all 745 C++ sourceport files.</li>
+            <li><strong>Cross-build matrix:</strong> inspect every K1/K2 retail platform (Android, iOS, macOS, Linux, Windows, Xbox) where a logical function appears.</li>
+            <li><strong>Call graph:</strong> recursive caller and callee chains across builds.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <aside class="pane pane-rel" aria-label="Call graph and similar functions">
+      <div class="pane-head"><span>Call Graph &amp; Relations</span></div>
+      <div id="rel-body" class="rel-body muted">Select a function to inspect callees, callers, and sibling methods.</div>
+    </aside>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
