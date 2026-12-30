@@ -2225,3 +2225,27 @@ static void ProcessParts(BSPNode* pNode, void* pData, List<Plane>& planes)
         countbinbucket++;
     }
 }
+
+#if KOTOR1
+int NodeHasAABB(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    return pNode->m_pNodeData->m_pPartAABB == static_cast<PartAABB*>(pData) ? 1 : 0;
+}
+
+int NodeHasLight(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    nodedata* pNodeData = pNode->m_pNodeData;
+    int nResult = 0;
+    for (int i = 0; i < pNodeData->m_lights.m_count; i++) {
+        if (pNodeData->m_lights.m_pData[i] == static_cast<PartLight*>(pData))
+            nResult++;
+    }
+    return nResult;
+}
+#endif
