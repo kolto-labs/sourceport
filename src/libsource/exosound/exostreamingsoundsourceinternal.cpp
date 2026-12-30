@@ -1211,4 +1211,9 @@ unsigned char CExoStreamingSoundSourceInternal::GetPriorityGroupIndex()
 {
     return m_nPriorityGroup;
 }
+
+unsigned short CExoStreamingSoundSourceInternal::SetFileFormat()
+{
+    return m_nResType;
+}
 #endif

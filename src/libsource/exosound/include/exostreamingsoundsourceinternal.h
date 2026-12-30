@@ -128,8 +128,9 @@ public:
     void SetPriorityGroup(unsigned char nGroup);
     unsigned char GetPriorityGroup() { return m_nPriorityGroup; }
 #if KOTOR1
-    CResRef*      GetFilePlaying();
-    unsigned char GetPriorityGroupIndex();
+    CResRef*       GetFilePlaying();
+    unsigned char  GetPriorityGroupIndex();
+    unsigned short SetFileFormat();  // sic: K1 symbol name for the m_nResType getter
 #endif
 };
 #if KOTOR1
