@@ -12,6 +12,9 @@ public:
         m_fMinDistance = fMax;
         m_fMaxDistance = fMin;
     }
+#if KOTOR1
+    unsigned char GetMaxPlayer();
+#endif
 
     int           m_nInterrupt;
     unsigned char m_nMaxPlaying;

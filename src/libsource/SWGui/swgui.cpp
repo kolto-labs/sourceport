@@ -793,6 +793,15 @@ void CSWGuiPanel::SetVisible(int flag)
         m_pGuiManager->DetermineNeedToDraw();
 }
 
+#if KOTOR1
+void CSWGuiPanel::SetPanelAlpha(float fAlpha)
+{
+    fAlpha = fAlpha < 1.0f ? fAlpha : 1.0f;
+    fAlpha = fAlpha > 0.0f ? fAlpha : 0.0f;
+    m_fAlpha = fAlpha;
+}
+#endif
+
 void CSWGuiPanel::ClearControls()
 {
     m_controls.RemoveAll(1);

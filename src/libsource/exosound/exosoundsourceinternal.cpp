@@ -260,6 +260,13 @@ void CExoSoundSourceInternal::SetOneShotDelay(unsigned int nDelay)
     m_pSound->AddToDelayedOneShotList(this);
 }
 
+#if KOTOR1
+unsigned int CExoSoundSourceInternal::GetOneShotDelay()
+{
+    return m_nOneShotDelay;
+}
+#endif
+
 void CExoSoundSourceInternal::Pause()
 {
     if (m_pSound->m_bInitialized == 0)
