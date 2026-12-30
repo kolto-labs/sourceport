@@ -5,7 +5,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from build_kotorxid_site import build_site, normalize_class_name
+from build_kotorxid_site import (
+    CATALOG_FIELDS,
+    build_site,
+    encode_row,
+    normalize_class_name,
+)
 
 
 def write_file(path: Path, text: str) -> None:
@@ -183,6 +188,16 @@ class BuildKotorxidSiteTests(unittest.TestCase):
             self.assertEqual(r0[f["conventions"]][0][4], 12)
             self.assertEqual(r1[f["recoveredC"]], [])
             self.assertEqual(r1[f["k1Shared"]], [])
+
+    def test_catalog_fields_drives_row_encoding_when_reordered(self) -> None:
+        reordered = tuple(reversed(CATALOG_FIELDS))
+        record = {name: f"val:{name}" for name in CATALOG_FIELDS}
+        encoded = encode_row(record, reordered)
+        self.assertEqual(len(encoded), len(CATALOG_FIELDS))
+        self.assertEqual(
+            {name: encoded[i] for i, name in enumerate(reordered)},
+            record,
+        )
 
 
 if __name__ == "__main__":

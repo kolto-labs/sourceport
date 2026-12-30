@@ -32,6 +32,32 @@ SRC_EXTS = frozenset({".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"})
 MAX_EDGES_PER_NODE = 24
 MAX_SIMILAR = 6
 
+CATALOG_FIELDS: tuple[str, ...] = (
+    "id",
+    "logicalId",
+    "game",
+    "clsIdx",
+    "name",
+    "signature",
+    "srcIdx",
+    "srcLine",
+    "mangled",
+    "nMembers",
+    "identities",
+    "callees",
+    "callers",
+    "similar",
+    "recoveredC",
+    "k1Shared",
+    "transfers",
+    "conventions",
+)
+
+
+def encode_row(record: dict, fields: tuple[str, ...] | list[str] = CATALOG_FIELDS) -> list:
+    """Pack a field-keyed row dict into a positional list ordered by `fields`."""
+    return [record[name] for name in fields]
+
 
 def normalize_class_name(raw: str) -> str:
     """Normalize a raw Ghidra canon_class value into a clean C++ class/namespace or ''."""
@@ -247,7 +273,7 @@ def index_kotorxid(
 
     # Group by class for fast sibling / similar lookup
     by_cls_idx: dict[int, list[int]] = defaultdict(list)
-    rows: list[list] = []
+    records: list[dict] = []
     for idx, r in enumerate(lf_rows):
         lid = parse_int(r["logical_id"])
         cls_idx = get_cls(normalize_class_name(r.get("canon_class", "")))
@@ -259,33 +285,33 @@ def index_kotorxid(
         mangled = cw[0][2] if cw else ""
         src_idx = get_src(src_path)
         idents = by_lid_ident.get(lid, [])
-        rows.append(
-            [
-                idx,
-                lid,
-                r.get("game", ""),
-                cls_idx,
-                r.get("best_name", "") or r.get("canon_method", "") or f"fn_{lid}",
-                r.get("best_signature", ""),
-                src_idx,
-                src_line,
-                mangled,
-                len(idents),
-                idents,
-                callees[idx],
-                callers[idx],
-                [],  # similar (filled below)
-                by_lid_rec.get(lid, []),
-                by_lid_k1s.get(lid, []),
-                by_lid_tr.get(lid, []),
-                by_lid_conv.get(lid, []),
-            ]
+        records.append(
+            {
+                "id": idx,
+                "logicalId": lid,
+                "game": r.get("game", ""),
+                "clsIdx": cls_idx,
+                "name": r.get("best_name", "") or r.get("canon_method", "") or f"fn_{lid}",
+                "signature": r.get("best_signature", ""),
+                "srcIdx": src_idx,
+                "srcLine": src_line,
+                "mangled": mangled,
+                "nMembers": len(idents),
+                "identities": idents,
+                "callees": callees[idx],
+                "callers": callers[idx],
+                "similar": [],
+                "recoveredC": by_lid_rec.get(lid, []),
+                "k1Shared": by_lid_k1s.get(lid, []),
+                "transfers": by_lid_tr.get(lid, []),
+                "conventions": by_lid_conv.get(lid, []),
+            }
         )
 
     # Compute top similar functions (same class first, scored by shared callees)
     callee_sets = [set(c) for c in callees]
-    for idx, row in enumerate(rows):
-        cls_idx = row[3]
+    for idx, rec in enumerate(records):
+        cls_idx = rec["clsIdx"]
         cset = callee_sets[idx]
         cands: dict[int, float] = {}
         if cls_idx:
@@ -297,7 +323,9 @@ def index_kotorxid(
                     cands[sib] = score
         if cands:
             top = sorted(cands.items(), key=lambda x: (-x[1], x[0]))[:MAX_SIMILAR]
-            row[13] = [[j, int(round(sc * 100))] for j, sc in top]
+            rec["similar"] = [[j, int(round(sc * 100))] for j, sc in top]
+
+    rows = [encode_row(rec, CATALOG_FIELDS) for rec in records]
 
     return {
         "version": 2,
@@ -307,26 +335,7 @@ def index_kotorxid(
         "binaries": binaries,
         "classes": classes,
         "srcFiles": src_files,
-        "fields": [
-            "id",
-            "logicalId",
-            "game",
-            "clsIdx",
-            "name",
-            "signature",
-            "srcIdx",
-            "srcLine",
-            "mangled",
-            "nMembers",
-            "identities",
-            "callees",
-            "callers",
-            "similar",
-            "recoveredC",
-            "k1Shared",
-            "transfers",
-            "conventions",
-        ],
+        "fields": list(CATALOG_FIELDS),
         "rows": rows,
     }
 
@@ -365,12 +374,14 @@ def build_site(
     if not skip_stubs:
         stubs_root.mkdir(parents=True, exist_ok=True)
 
+    f_idx = {name: i for i, name in enumerate(catalog["fields"])}
+
     # Map src file -> first logical row id for Pagefind jump-to-function
     src_to_first_row: dict[str, int] = {}
     for row in catalog["rows"]:
-        sp = catalog["srcFiles"][row[6]]
+        sp = catalog["srcFiles"][row[f_idx["srcIdx"]]]
         if sp and sp not in src_to_first_row:
-            src_to_first_row[sp] = row[0]
+            src_to_first_row[sp] = row[f_idx["id"]]
 
     copied_src = 0
     if src_root.is_dir():
@@ -409,7 +420,6 @@ def build_site(
             if asset.is_file() and not asset.name.endswith(".test.mjs"):
                 shutil.copy2(asset, out_dir / asset.name)
 
-    f_idx = {name: i for i, name in enumerate(catalog["fields"])}
     rec_c_fns = sum(1 for row in catalog["rows"] if row[f_idx["recoveredC"]])
     k1_shared_fns = sum(1 for row in catalog["rows"] if row[f_idx["k1Shared"]])
 
