@@ -96,7 +96,6 @@
 
 | Binary | `verified_c` Total | `real_c` | `real_c` + inline asm | `asm_floor_shim` | `historical` Total | `historical` `real_c` | `historical` `asm_shim` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `JE__JadeEmpire.exe` | 153 | 108 | 0 | 45 | 113 | 42 | 71 |
 | `K1__k1_android_ARM64` | 168 | 164 | 4 | 0 | 8,643 | 3,325 | 5,318 |
 | `K1__k1_android_ARMEABI` | 0 | 0 | 0 | 0 | 8,940 | 3,498 | 5,442 |
 | `K1__k1_iOS_KOTOR.ipa` | 0 | 0 | 0 | 0 | 1,306 | 381 | 925 |
@@ -104,7 +103,6 @@
 | `K1__k1_win_amazongames_swkotor.exe` | 0 | 0 | 0 | 0 | 3,136 | 920 | 2,216 |
 | `K1__k1_win_gog_swkotor.exe` | 2,569 | 2,569 | 0 | 0 | 24,240 | 18,307 | 5,933 |
 | `K1__k1_xbox_default.xbe` | 0 | 0 | 0 | 0 | 4,132 | 1,516 | 2,616 |
-| `Other_BioWare_Engines__Aurora__nwmain.exe` | 0 | 0 | 0 | 0 | 1,508 | 688 | 820 |
 | `TSL__k2_android_libkotor2.so_arm64-v8aandroid` | 0 | 0 | 0 | 0 | 8,579 | 3,376 | 5,203 |
 | `TSL__k2_android_libkotor2.so_armeabi-v7aandroid` | 0 | 0 | 0 | 0 | 8,821 | 3,465 | 5,356 |
 | `TSL__k2_android_libkotor2.so_x86_64android` | 0 | 0 | 0 | 0 | 8,689 | 3,384 | 5,305 |
@@ -122,13 +120,11 @@
 
 | Source / Program | DB Rows | DB `real_c=1` | DB `real_c=0` | Disk `real_c` | Disk `asm_shim` | Missing on Disk | Flag Mismatches |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `bio` / `JadeEmpire.exe` | 124 | 72 | 52 | 0 | 0 | 124 | 0 |
 | `bio` / `k1_android_ARM64` | 324 | 323 | 1 | 0 | 0 | 324 | 0 |
 | `bio` / `k1_win_gog_swkotor.exe` | 865 | 865 | 0 | 0 | 0 | 865 | 0 |
 | `bio` / `k2_linux_swkotor2.elf` | 96 | 89 | 7 | 0 | 0 | 96 | 0 |
 | `bio` / `k2_win_CD_1.0_swkotor2.exe` | 97 | 22 | 75 | 0 | 0 | 97 | 0 |
 | `bio` / `k2_win_gog_aspyr_swkotor2.exe` | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
-| `nvme` / `JadeEmpire.exe` | 124 | 72 | 52 | 0 | 0 | 124 | 0 |
 | `nvme` / `k1_android_ARM64` | 324 | 323 | 1 | 0 | 0 | 324 | 0 |
 | `nvme` / `k1_win_gog_swkotor.exe` | 867 | 867 | 0 | 2 | 0 | 865 | 0 |
 | `nvme` / `k1_win_steam_swkotor.exe` | 1,261 | 1,261 | 0 | 1,230 | 31 | 0 | 31 |
@@ -145,7 +141,6 @@
 
 ### 6.3 Additional NVMe & Rescued Recovered-C Trees
 - **NVMe `corpus_work/` total `.c`/`.cpp`/`.cc`** (excluding `_consolidate_backup_*`): **214,951 files** across **91 directories**.
-- **`c-transfer-20261021/`**: `JE__JadeEmpire.exe` (57 real), `K1__k1_win_amazongames` (267 real / 1 shim), `K1__k1_win_steam` (1,236 real / 25 shim), `TSL__k2_win_CD_1.0` (486 real / 3 shim), `TSL__k2_win_CD_1.0b` (486 real / 3 shim), `closures` (2,764 real / 32 shim), `nwn2main` (51), `nwn2main_amdxp` (51), `nwn2server` (23), `nwserver-4` (66).
 - **`mybook-mizuchire-rescue-20261229/`** (WS-D MyBook rescue): `ai-projects-MizuchiRE/recovered-source` (**2,035**: 1,755 real / 280 shim), `Workspaces-MizuchiRE/recovered-source` (**672**: 643 real / 29 shim).
 
 ### 6.4 Asm-Shim Regressions Flagged

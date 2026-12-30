@@ -50,7 +50,7 @@ K1's sparse 405 explicit rows do not describe all shared K1 code. `tools/fnindex
 | `model.json` | Representation types, graph vocabulary, comparison and promotion requirements |
 | `crosswalk.jsonl` | One C++ marker site per row; both address spaces; existing logical ID; C recovery IDs and direct same-target `package_c_ids` |
 | `shared_k1_targets.jsonl` | Shared-source K1 symbol candidates; separate from explicit marker rows |
-| `c_representations.jsonl` | All 1,372 canonical `real_c=1` ledger rows, including 72 Jade Empire rows retained for complete ledger accounting |
+| `c_representations.jsonl` | Canonical KotOR `real_c=1` ledger rows (1,300 KotOR K1/K2 rows exported to `data/kotorxid/recovered_c.tsv`; non-KotOR titles excluded) |
 | `graph_nodes.jsonl`, `graph_edges.jsonl` | Directed property graph: unique `id` nodes, `source/relation/target` edges; load directly into a graph tool |
 | `batch_candidates.json` | Evidence overlap grouped by existing source file; ranking is not a defect list |
 | `unindexed_c_leads.jsonl` | C identities with an Android address outside explicit markers; shared-symbol candidates are labeled, and absence from the index does not prove missing implementation |
