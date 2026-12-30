@@ -312,6 +312,9 @@ public:
     virtual void Initialize(CSWGuiExtent const&, CSWGuiTextParams const&, CSWGuiBorderParams const&, CSWGuiBorderParams const&, CSWGuiBorderParams const&, CSWGuiBorderParams const&);
     virtual void Initialize(CSWGuiExtent const&, CSWGuiButtonToggle*);
     using CSWGuiButton::Initialize;   // the button's two overloads stay callable beside these
+#if KOTOR1
+    void SetSelected(unsigned int bSelected);
+#endif
     int m_nToggleInputEvent;
     unsigned char bToggledOn : 1;
     CSWGuiBorder m_borderToggled;

@@ -862,6 +862,13 @@ void CSWGuiButtonToggle::Load(CResGFF* pGFF, CResStruct& resStruct)
     CSWGuiButton::Load(pGFF, resStruct);
 }
 
+#if KOTOR1
+void CSWGuiButtonToggle::SetSelected(unsigned int bSelected)
+{
+    bToggledOn = bSelected & 1;
+}
+#endif
+
 void CSWGuiRadioButton::HandleMouseOver(int bMouseIsOver)
 {
     CSWGuiControl::HandleMouseOver(bMouseIsOver);

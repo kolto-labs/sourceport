@@ -114,11 +114,13 @@ public:
     void SetSoundEffectVolume(float fVolume, int a);
     void SetDialogVolume(float fVolume, int a);
 #if KOTOR1
-    float GetMusicVolume(int bRaw);
-    float GetSoundEffectVolume(int bRaw);
-    float GetDialogVolume(int bRaw);
-    float GetDesiredAmbientScale();
-    int   DesiredEnvironment();
+    float         GetMusicVolume(int bRaw);
+    float         GetSoundEffectVolume(int bRaw);
+    float         GetDialogVolume(int bRaw);
+    float         GetDesiredAmbientScale();
+    int           DesiredEnvironment();
+    Vector        GetForwardOrientation();
+    unsigned char GetNumber2DVoices();
 #endif
     void ApplyNewVolume(int a);
     void Test2D3DBias();

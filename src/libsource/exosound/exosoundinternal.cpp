@@ -1236,6 +1236,16 @@ int CExoSoundInternal::DesiredEnvironment()
 {
     return m_nDesiredEnvironment;
 }
+
+Vector CExoSoundInternal::GetForwardOrientation()
+{
+    return m_vListenerOrientation;
+}
+
+unsigned char CExoSoundInternal::GetNumber2DVoices()
+{
+    return m_nNumber2DVoices;
+}
 #endif
 
 void CExoSoundInternal::AddToPlayingList(CExoSoundSourceInternal* pSource)
