@@ -2,7 +2,7 @@
 
 Byte-matching decompilation of the Android ports of the first and second Knights of the Unc Representative Democracy games.
 
-Explore cross-build K1/K2 function identities, call graphs, and sourceport C++ mappings in the [**kotorxid Explorer**](https://kolto-labs.github.io/sourceport/) (metadata & legal provenance in [`data/kotorxid/README.md`](data/kotorxid/README.md)).
+Explore cross-build K1/K2 function identities, call graphs, and sourceport C++ mappings in the [**kotorxid Explorer**](https://kolto-labs.github.io/sourceport/) (metadata & legal provenance in [`data/kotorxid/README.md`](data/kotorxid/README.md); curated RE reports & findings in [`docs/kotorxid/README.md`](docs/kotorxid/README.md)).
 
 ## Platform Status
 
