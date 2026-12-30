@@ -238,6 +238,25 @@ def _unresolved(r):
                          ' `tools/fnindex.py --check`\n' % (r.game, r.mangled, r.src, r.line))
 
 
+def markers_for_file(path, games=(2,)):
+    """[(addr_hex, mangled)] for a source file path without SHA-1 text hashing."""
+    rel = os.path.relpath(os.path.abspath(path), REPO)
+    if rel.startswith('..'):
+        raise KeyError(
+            "fnindex: path is outside the repository — pass a src-relative or repo path: %r"
+            % (path,))
+    out = []
+    for r in by_src().get(rel, ()):
+        if r.game not in games:
+            continue
+        a = addrof(r)
+        if a is None:
+            _unresolved(r)
+            continue
+        out.append((hex(a), r.mangled))
+    return out
+
+
 def markers(src, games=(2,)):
     """[(addr_hex, mangled)] — drop-in for `MARKER.findall(open(src).read())`."""
     out = []
@@ -450,9 +469,10 @@ def scan(p):
 
 # ---------------------------------------------------------------- CLI
 def fde_starts(game):
-    from match import fde_starts as _f
+    from elfmatch import fde_starts as _f
     from elftools.elf.elffile import ELFFile
-    return _f(ELFFile(open(so(game), 'rb')))
+    with open(so(game), 'rb') as fh:
+        return _f(ELFFile(fh))
 
 
 def build_table():
@@ -556,19 +576,20 @@ def cmd_owners(argv):
     the `_instances/*.cpp` TUs force an instantiation whose body lives in a header, and a weak inline
     is emitted by every TU that odr-uses it while ONE of them owns the row. A row here means the row
     and the object disagree, not that the table is wrong."""
-    from match import obj_functions
-    from tuname import tu_name
+    from elfmatch import obj_functions
+    from tubuild import obj_path
     miss, objs = defaultdict(list), {}
     for r in rows():
         if r.mangled is None or not r.src.endswith('.cpp'):
             continue
-        tu = tu_name(r.src)
-        if tu not in objs:
+        op = obj_path(r.src)
+        tu = os.path.splitext(os.path.basename(op))[0]
+        if op not in objs:
             try:
-                objs[tu] = obj_functions(os.path.join(REPO, "build", tu + ".o"))
+                objs[op] = obj_functions(os.path.join(REPO, op))
             except Exception:
-                objs[tu] = None
-        ours = objs[tu]
+                objs[op] = None
+        ours = objs[op]
         if ours is None:
             continue
         if r.mangled not in ours:
