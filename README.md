@@ -1,4 +1,4 @@
-# K12
+# KotOR Sourceport - A *massive* and **ambitious** decomp project.
 
 Byte-matching decompilation of the Android ports of the first and second Knights of the Unc Representative Democracy games.
 
