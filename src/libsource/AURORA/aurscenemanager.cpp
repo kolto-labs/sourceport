@@ -2248,4 +2248,91 @@ int NodeHasLight(BSPNode* pNode, void* pData)
     }
     return nResult;
 }
+
+int NodeHasEmitter(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    nodedata* pNodeData = pNode->m_pNodeData;
+    int nResult = 0;
+    for (int i = 0; i < pNodeData->m_emitters.m_count; i++) {
+        if (pNodeData->m_emitters.m_pData[i] == static_cast<PartEmitter*>(pData))
+            nResult++;
+    }
+    return nResult;
+}
+
+int NodeHasProjection(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    nodedata* pNodeData = pNode->m_pNodeData;
+    for (int i = 0; i < pNodeData->m_shadows.m_count; i++) {
+        if (pNodeData->m_shadows.m_pData[i] == static_cast<PartShadow*>(pData))
+            return 1;
+    }
+    for (int i = 0; i < pNodeData->m_beams.m_count; i++) {
+        if (pNodeData->m_beams.m_pData[i] == static_cast<PartBeam*>(pData))
+            return 1;
+    }
+    return 0;
+}
+
+int NodeHasTriMesh(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    nodedata* pNodeData = pNode->m_pNodeData;
+    int nResult = 0;
+    for (int i = 0; i < pNodeData->m_meshes.m_count; i++) {
+        if (pNodeData->m_meshes.m_pData[i] == static_cast<PartTriMesh*>(pData))
+            nResult++;
+    }
+    return nResult;
+}
+
+int NodeHasTrigger(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    nodedata* pNodeData = pNode->m_pNodeData;
+    int nResult = 0;
+    for (int i = 0; i < pNodeData->m_parts.m_count; i++) {
+        if (pNodeData->m_parts.m_pData[i] == static_cast<PartTrigger*>(pData))
+            nResult++;
+    }
+    return nResult;
+}
+
+int NodeHasOther(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    nodedata* pNodeData = pNode->m_pNodeData;
+    int nResult = 0;
+    for (int i = 0; i < pNodeData->m_otherParts.m_count; i++) {
+        if (pNodeData->m_otherParts.m_pData[i] == static_cast<Part*>(pData))
+            nResult++;
+    }
+    return nResult;
+}
+
+int NodeHasGob(BSPNode* pNode, void* pData)
+{
+    if (pNode == 0)
+        return 0;
+
+    nodedata* pNodeData = pNode->m_pNodeData;
+    int nResult = 0;
+    for (int i = 0; i < pNodeData->m_gobs.m_count; i++) {
+        if (pNodeData->m_gobs.m_pData[i] == static_cast<Gob*>(pData))
+            nResult++;
+    }
+    return nResult;
+}
 #endif
