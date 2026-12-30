@@ -98,6 +98,10 @@ def index_kotorxid(
     id_rows = read_tsv(data_dir / "identities.tsv")
     edge_rows = read_tsv(data_dir / "logical_call_edges.tsv")
     cw_rows = read_tsv(data_dir / "sourceport_crosswalk.tsv")
+    rec_rows = read_tsv(data_dir / "recovered_c.tsv")
+    shared_k1_rows = read_tsv(data_dir / "shared_k1_targets.tsv")
+    transfer_rows = read_tsv(data_dir / "supplemental_transfers.tsv")
+    conv_rows = read_tsv(data_dir / "func_conventions.tsv")
 
     binaries: list[dict] = []
     bin_id_to_idx: dict[int, int] = {}
@@ -134,8 +138,9 @@ def index_kotorxid(
             src_files.append(path)
         return src_to_idx[path]
 
-    # Group per-build identities by logical_id
+    # Group per-build identities by logical_id (and keep (binary_id, addr) -> logical_id for conventions)
     by_lid_ident: dict[int, list[list]] = defaultdict(list)
+    bin_addr_to_lid: dict[tuple[int, str], int] = {}
     for r in id_rows:
         lid = int(r["logical_id"])
         bid = int(r["binary_id"])
@@ -143,7 +148,9 @@ def index_kotorxid(
         if bidx is None:
             continue
         conf_pct = int(round(float(r["confidence"]) * 100)) if r.get("confidence") else 0
-        by_lid_ident[lid].append([bidx, r["addr"], conf_pct, r.get("method", "")])
+        addr = r["addr"]
+        by_lid_ident[lid].append([bidx, addr, conf_pct, r.get("method", "")])
+        bin_addr_to_lid[(bid, addr.lower())] = lid
 
     # Group sourceport crosswalk sites by logical_id
     by_lid_cw: dict[int, list[tuple[str, int, str, str]]] = defaultdict(list)
@@ -154,6 +161,92 @@ def index_kotorxid(
         lid = int(lid_s)
         line_no = int(r["line"]) if r.get("line", "").isdigit() else 0
         by_lid_cw[lid].append((r["src"], line_no, r["mangled"], r["game"]))
+
+    # Group canonical recovered-C entries by logical_id
+    by_lid_rec: dict[int, list[list]] = defaultdict(list)
+    for r in rec_rows:
+        lid_s = r.get("logical_id", "").strip()
+        if not lid_s:
+            continue
+        lid = int(lid_s)
+        bid = int(r["binary_id"]) if r.get("binary_id", "").isdigit() else -1
+        bidx = bin_id_to_idx.get(bid, -1)
+        size_v = int(r["size"]) if r.get("size", "").isdigit() else 0
+        by_lid_rec[lid].append(
+            [
+                bidx,
+                r.get("addr", ""),
+                r.get("name", ""),
+                size_v,
+                r.get("convention", ""),
+                (r.get("source_sha256", "") or "")[:12],
+                r.get("verification_status", ""),
+            ]
+        )
+
+    # Group K1 shared target sites by logical_id (compact single summary tuple per logical_id)
+    by_lid_k1s: dict[int, list] = {}
+    for r in shared_k1_rows:
+        lid_s = r.get("logical_id", "").strip()
+        if not lid_s:
+            continue
+        lid = int(lid_s)
+        if lid in by_lid_k1s:
+            continue
+        c_rep_cnt = len([x for x in (r.get("c_representation_ids") or "").split(";") if x])
+        pkg_c_cnt = len([x for x in (r.get("package_c_ids") or "").split(";") if x])
+        by_lid_k1s[lid] = [
+            r.get("elf_address", ""),
+            r.get("target_address", ""),
+            get_src(r.get("source", "")),
+            c_rep_cnt,
+            pkg_c_cnt,
+        ]
+
+    # Group Windows supplemental transfer receipts by logical_id
+    by_lid_tr: dict[int, list[list]] = defaultdict(list)
+    for r in transfer_rows:
+        lid_s = r.get("logical_id", "").strip()
+        if not lid_s:
+            continue
+        lid = int(lid_s)
+        by_lid_tr[lid].append(
+            [
+                r.get("target_package", ""),
+                r.get("target_address", ""),
+                r.get("verdict", ""),
+                r.get("basis", ""),
+                (r.get("source_sha256", "") or "")[:12],
+            ]
+        )
+
+    # Group derived calling conventions by logical_id via (binary_id, addr)
+    by_lid_conv: dict[int, list[list]] = defaultdict(list)
+    for r in conv_rows:
+        bid_s = r.get("binary_id", "").strip()
+        if not bid_s.isdigit():
+            continue
+        bid = int(bid_s)
+        bidx = bin_id_to_idx.get(bid)
+        if bidx is None:
+            continue
+        addr = r.get("addr", "")
+        lid = bin_addr_to_lid.get((bid, addr.lower()))
+        if lid is None:
+            continue
+        sb = int(r["stack_bytes"]) if r.get("stack_bytes", "").lstrip("-").isdigit() else None
+        fn = int(r["fastcall_n"]) if r.get("fastcall_n", "").lstrip("-").isdigit() else None
+        by_lid_conv[lid].append(
+            [
+                bidx,
+                addr,
+                r.get("deco_class", ""),
+                sb,
+                fn,
+                r.get("class_source", ""),
+                r.get("n_source", ""),
+            ]
+        )
 
     for idx, r in enumerate(lf_rows):
         lid_to_idx[int(r["logical_id"])] = idx
@@ -201,6 +294,10 @@ def index_kotorxid(
                 callees[idx],
                 callers[idx],
                 [],  # similar (filled below)
+                by_lid_rec.get(lid, []),
+                by_lid_k1s.get(lid, []),
+                by_lid_tr.get(lid, []),
+                by_lid_conv.get(lid, []),
             ]
         )
 
@@ -222,7 +319,7 @@ def index_kotorxid(
             row[13] = [[j, int(round(sc * 100))] for j, sc in top]
 
     return {
-        "version": 1,
+        "version": 2,
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "repo": repo_slug,
         "branch": branch,
@@ -244,6 +341,10 @@ def index_kotorxid(
             "callees",
             "callers",
             "similar",
+            "recoveredC",
+            "k1Shared",
+            "transfers",
+            "conventions",
         ],
         "rows": rows,
     }
@@ -327,9 +428,15 @@ def build_site(
             if asset.is_file() and not asset.name.endswith(".test.mjs"):
                 shutil.copy2(asset, out_dir / asset.name)
 
+    f_idx = {name: i for i, name in enumerate(catalog["fields"])}
+    rec_c_fns = sum(1 for row in catalog["rows"] if row[f_idx["recoveredC"]])
+    k1_shared_fns = sum(1 for row in catalog["rows"] if row[f_idx["k1Shared"]])
+
     return {
         "logicalFunctions": len(catalog["rows"]),
         "binaries": len(catalog["binaries"]),
+        "recoveredCFunctions": rec_c_fns,
+        "k1SharedFunctions": k1_shared_fns,
         "srcFilesCopied": copied_src,
         "catalogBytes": len(catalog_json.encode("utf-8")),
         "elapsedSec": round(time.monotonic() - t0, 2),

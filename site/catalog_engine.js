@@ -27,11 +27,13 @@ export function resolveRepo(catalog, loc = globalThis.location) {
     }
   }
   if (!slug) slug = FALLBACK_REPO;
+  const blobBase = `https://github.com/${slug}/blob/${encodeURIComponent(branch)}/`;
   return {
     slug,
     branch,
     repoUrl: `https://github.com/${slug}`,
-    blobBase: `https://github.com/${slug}/blob/${encodeURIComponent(branch)}/`,
+    blobBase,
+    docsUrl: `${blobBase}docs/kotorxid/README.md`,
   };
 }
 
@@ -49,6 +51,12 @@ export function matchesFacets(row, catalog, fm, opts) {
     if (!row[fm.srcIdx]) return false;
   } else if (opts.gameFilter === "CROSS") {
     if (row[fm.nMembers] < 2) return false;
+  } else if (opts.gameFilter === "RECOVERED_C") {
+    const rec = fm.recoveredC !== undefined ? row[fm.recoveredC] : null;
+    if (!rec || !rec.length) return false;
+  } else if (opts.gameFilter === "K1_SHARED") {
+    const k1s = fm.k1Shared !== undefined ? row[fm.k1Shared] : null;
+    if (!k1s || !k1s.length) return false;
   } else if (opts.gameFilter && row[fm.game] !== opts.gameFilter) {
     return false;
   }

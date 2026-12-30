@@ -23,12 +23,22 @@
       </div>
     </div>
     <nav class="top-links">
+      <a id="docs-link" href="https://github.com/kolto-labs/sourceport/blob/main/docs/kotorxid/README.md" target="_blank" rel="noopener">Docs</a>
       <a id="repo-link" href="https://github.com/kolto-labs/sourceport" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
 
   <section class="filters" aria-label="Filters">
-    <div id="game-pills" class="pills"></div>
+    <div id="game-pills" class="pills">
+      <button type="button" class="pill active" data-g="">All</button>
+      <button type="button" class="pill" data-g="SHARED">Shared K1+K2</button>
+      <button type="button" class="pill" data-g="K1">K1</button>
+      <button type="button" class="pill" data-g="K2">K2</button>
+      <button type="button" class="pill" data-g="HAS_SRC">Has C++ src</button>
+      <button type="button" class="pill" data-g="CROSS">2+ builds</button>
+      <button type="button" class="pill" data-g="RECOVERED_C">Has Recovered C</button>
+      <button type="button" class="pill" data-g="K1_SHARED">K1 Shared</button>
+    </div>
     <select id="class-filter" aria-label="Filter by class">
       <option value="">All classes</option>
     </select>

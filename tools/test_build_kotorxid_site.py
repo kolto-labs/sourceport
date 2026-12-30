@@ -120,6 +120,26 @@ class BuildKotorxidSiteTests(unittest.TestCase):
                 "game\tmangled\tsrc\tline\telf_addr\twarehouse_addr\tlogical_id\tconfidence\tmethod\n"
                 "KOTOR2\t_ZN7CExoApp6GetBufEv\tsrc/app.cpp\t3\t0x501a14\t0x601a14\t100\t1.00\tname\n",
             )
+            write_file(
+                repo / "data/kotorxid/recovered_c.tsv",
+                "logical_id\tbinary_id\tprogram\taddr\tname\tsize\tconvention\tsource_sha256\tverification_status\n"
+                "100\t2\tk1_android_ARM64\t0x2e8df8\tCExoApp::GetBuf\t48\t__thiscall\tabcdef0123456789\thistorical_ledger_claim_not_recompiled\n",
+            )
+            write_file(
+                repo / "data/kotorxid/shared_k1_targets.tsv",
+                "logical_id\tgame\tmangled\tsource\telf_address\ttarget_address\twarehouse_func_id\tstatus\tc_representation_ids\tpackage_c_ids\n"
+                "100\t1\t_ZN7CExoApp6GetBufEv\tsrc/app.cpp\t0x1e8df8\t0x2e8df8\t500\tsymbol_resolved_shared_source_candidate_compile_pending\tc:k1:GetBuf\t\n",
+            )
+            write_file(
+                repo / "data/kotorxid/supplemental_transfers.tsv",
+                "logical_id\ttarget_package\ttarget_address\tsource_gog_address\tsymbol\tbasis\tverdict\tsource_integrity\tsource_sha256\treceipt_sha256\ttarget_image_sha256\tclaim\n"
+                "100\tK1__k1_win_steam_swkotor.exe\t0x00401060\t0x401060\tGetBuf\tpair-data\texact_unit_slice\thash_matches\tdeadbeef00112233\t0000\t1111\thistorical_unit_transfer_receipt_not_android_match\n",
+            )
+            write_file(
+                repo / "data/kotorxid/func_conventions.tsv",
+                "binary_id\taddr\tdeco_class\tstack_bytes\tfastcall_n\tclass_source\tn_source\n"
+                "13\t0x601a14\tecx\t4\t12\tsame_game\tret_imm\n",
+            )
             write_file(repo / "src/app.cpp", "// test\nvoid* CExoApp::GetBuf() { return 0; }\n")
             write_file(repo / "site/index.html", "<!doctype html><title>kotorxid</title>")
             write_file(repo / "site/catalog_engine.test.mjs", "// should not copy")
@@ -132,6 +152,8 @@ class BuildKotorxidSiteTests(unittest.TestCase):
                 branch="main",
             )
             self.assertEqual(stats["logicalFunctions"], 3)
+            self.assertEqual(stats["recoveredCFunctions"], 1)
+            self.assertEqual(stats["k1SharedFunctions"], 1)
             self.assertEqual(stats["srcFilesCopied"], 1)
             self.assertTrue((out / "raw/src/app.cpp").is_file())
             self.assertTrue((out / "search-stubs/src_1.html").is_file())
@@ -150,6 +172,17 @@ class BuildKotorxidSiteTests(unittest.TestCase):
             self.assertEqual(r0[f["callees"]], [r1[f["id"]]])
             self.assertEqual(r1[f["callers"]], [r0[f["id"]]])
             self.assertEqual(r0[f["similar"]][0][0], r1[f["id"]])
+            self.assertEqual(len(r0[f["recoveredC"]]), 1)
+            self.assertEqual(r0[f["recoveredC"]][0][5], "abcdef012345")
+            self.assertEqual(r0[f["k1Shared"]][0], "0x1e8df8")
+            self.assertEqual(r0[f["k1Shared"]][3], 1)
+            self.assertEqual(len(r0[f["transfers"]]), 1)
+            self.assertEqual(r0[f["transfers"]][0][2], "exact_unit_slice")
+            self.assertEqual(len(r0[f["conventions"]]), 1)
+            self.assertEqual(r0[f["conventions"]][0][2], "ecx")
+            self.assertEqual(r0[f["conventions"]][0][4], 12)
+            self.assertEqual(r1[f["recoveredC"]], [])
+            self.assertEqual(r1[f["k1Shared"]], [])
 
 
 if __name__ == "__main__":
