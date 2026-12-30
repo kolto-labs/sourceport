@@ -44,6 +44,8 @@ function populateFilters() {
     ["K2", "K2"],
     ["HAS_SRC", "Has C++ src"],
     ["CROSS", "2+ builds"],
+    ["RECOVERED_C", "Has Recovered C"],
+    ["K1_SHARED", "K1 Shared"],
   ];
   pills.innerHTML = items
     .map(([val, lbl]) => `<button type="button" class="pill${state.gameFilter === val ? " active" : ""}" data-g="${val}">${lbl}</button>`)
@@ -145,6 +147,62 @@ function renderList() {
   if (!more.hidden) more.textContent = `Show more (${(total - slice.length).toLocaleString()} remaining)`;
 }
 
+function renderWarehouseSection(r, fm) {
+  const rec = (fm.recoveredC !== undefined && r[fm.recoveredC]) || [];
+  const k1s = (fm.k1Shared !== undefined && r[fm.k1Shared]) || [];
+  const tr = (fm.transfers !== undefined && r[fm.transfers]) || [];
+  const conv = (fm.conventions !== undefined && r[fm.conventions]) || [];
+  if (!rec.length && !k1s.length && !tr.length && !conv.length) return "";
+
+  const parts = [];
+  if (k1s.length) {
+    const [elfAddr, targetAddr, k1SrcIdx, cRepCnt, pkgCCnt] = k1s;
+    const k1Src = state.catalog.srcFiles[k1SrcIdx] || "";
+    parts.push(
+      `<div class="wh-sub">K1 Shared Target</div>` +
+      `<div class="wh-kv">` +
+      `<span>ELF <code>${esc(elfAddr)}</code></span>` +
+      `<span>Warehouse <code>${esc(targetAddr)}</code></span>` +
+      (k1Src ? `<span>Site <code>${esc(k1Src)}</code></span>` : "") +
+      `<span>C reps: ${cRepCnt}</span>` +
+      `<span>Pkg C: ${pkgCCnt}</span>` +
+      `</div>`,
+    );
+  }
+  if (rec.length) {
+    const recRows = rec.map(([bidx, addr, name, size, cc, sha, status]) => {
+      const b = bidx >= 0 ? state.catalog.binaries[bidx] : null;
+      return `<tr><td><code>${esc(b ? b.slug : "")}</code></td><td><code>${esc(addr || "-")}</code></td><td><code>${esc(name)}</code></td><td>${size || "-"}</td><td>${esc(cc || "-")}</td><td><code>${esc(sha || "-")}</code></td><td>${esc(status || "")}</td></tr>`;
+    }).join("");
+    parts.push(
+      `<div class="wh-sub">Canonical Recovered C (${rec.length})</div>` +
+      `<table class="matrix"><thead><tr><th>Binary</th><th>VA</th><th>Name</th><th>Size</th><th>Conv</th><th>SHA256</th><th>Status</th></tr></thead><tbody>${recRows}</tbody></table>`,
+    );
+  }
+  if (tr.length) {
+    const trRows = tr.map(([pkg, addr, verdict, basis, sha]) =>
+      `<tr><td><code>${esc(pkg)}</code></td><td><code>${esc(addr)}</code></td><td>${esc(verdict)}</td><td>${esc(basis)}</td><td><code>${esc(sha || "-")}</code></td></tr>`,
+    ).join("");
+    parts.push(
+      `<div class="wh-sub">Windows Transfer Receipts (${tr.length})</div>` +
+      `<table class="matrix"><thead><tr><th>Target Package</th><th>VA</th><th>Verdict</th><th>Basis</th><th>SHA256</th></tr></thead><tbody>${trRows}</tbody></table>`,
+    );
+  }
+  if (conv.length) {
+    const convRows = conv.map(([bidx, addr, deco, stackBytes, fastcallN, clsSrc, nSrc]) => {
+      const b = bidx >= 0 ? state.catalog.binaries[bidx] : null;
+      const sb = stackBytes === null || stackBytes === undefined ? "-" : stackBytes;
+      const fn = fastcallN === null || fastcallN === undefined ? "-" : fastcallN;
+      return `<tr><td><code>${esc(b ? b.slug : "")}</code></td><td><code>${esc(addr)}</code></td><td><code>${esc(deco)}</code></td><td>${sb}</td><td>${fn}</td><td>${esc(clsSrc)} / ${esc(nSrc)}</td></tr>`;
+    }).join("");
+    parts.push(
+      `<div class="wh-sub">Derived Calling Conventions (${conv.length})</div>` +
+      `<table class="matrix"><thead><tr><th>Binary</th><th>VA</th><th>Class</th><th>Stack</th><th>Fastcall N</th><th>Source</th></tr></thead><tbody>${convRows}</tbody></table>`,
+    );
+  }
+  return `<div class="matrix-wrap"><h3>Warehouse Recovery &amp; Calling Convention</h3>${parts.join("")}</div>`;
+}
+
 async function selectFunction(id) {
   const fm = state.fm;
   const r = state.catalog.rows[id];
@@ -159,11 +217,15 @@ async function selectFunction(id) {
   const ghUrl = src
     ? `${state.repo.blobBase}${src.split("/").map(encodeURIComponent).join("/")}${line ? "#L" + line : ""}`
     : "";
+  const hasRec = fm.recoveredC !== undefined && r[fm.recoveredC] && r[fm.recoveredC].length > 0;
+  const hasK1S = fm.k1Shared !== undefined && r[fm.k1Shared] && r[fm.k1Shared].length > 0;
 
   el("viewer-head").innerHTML =
     `<div class="viewer-path"><strong>${esc(r[fm.name])}</strong> <span class="muted">#${r[fm.logicalId]}</span></div>` +
     `<div class="viewer-meta">` +
     `<span class="${gameBadge(r[fm.game])}">${esc(r[fm.game])}</span>` +
+    (hasRec ? `<span class="badge badge-rec">Recovered C</span>` : "") +
+    (hasK1S ? `<span class="badge badge-k1s">K1 Shared</span>` : "") +
     `<span>${r[fm.nMembers]} build${r[fm.nMembers] === 1 ? "" : "s"}</span>` +
     (r[fm.signature] ? `<code>${esc(r[fm.signature])}</code>` : "") +
     (ghUrl ? `<a href="${ghUrl}" target="_blank" rel="noopener">${esc(src)}${line ? ":" + line : ""} ↗</a>` : "") +
@@ -178,13 +240,15 @@ async function selectFunction(id) {
 
   const matrixHtml = `<div class="matrix-wrap"><h3>Cross-Build Identity Matrix (${r[fm.identities].length})</h3>` +
     `<table class="matrix"><thead><tr><th>Game</th><th>Platform</th><th>Arch</th><th>Binary</th><th>VA</th><th>Conf</th><th>Method</th></tr></thead><tbody>${matrixRows}</tbody></table></div>`;
+  const warehouseHtml = renderWarehouseSection(r, fm);
+  const topHtml = matrixHtml + warehouseHtml;
 
   if (!src) {
-    el("viewer-body").innerHTML = matrixHtml + `<div class="empty-state muted">No mapped C++ sourceport marker in <code>docs/fnindex.tsv</code> for this logical function.</div>`;
+    el("viewer-body").innerHTML = topHtml + `<div class="empty-state muted">No mapped C++ sourceport marker in <code>docs/fnindex.tsv</code> for this logical function.</div>`;
     return;
   }
 
-  el("viewer-body").innerHTML = matrixHtml + `<div class="empty-state muted">Loading ${esc(src)}…</div>`;
+  el("viewer-body").innerHTML = topHtml + `<div class="empty-state muted">Loading ${esc(src)}…</div>`;
   try {
     const resp = await fetch(`./raw/${src.split("/").map(encodeURIComponent).join("/")}`);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -199,13 +263,13 @@ async function selectFunction(id) {
       const hl = n === line ? ' class="hl"' : "";
       codeRows.push(`<tr id="L${n}"${hl}><td class="ln">${n}</td><td class="lc">${highlightCppLine(lines[i])}</td></tr>`);
     }
-    el("viewer-body").innerHTML = matrixHtml + `<table class="code-table"><tbody>${codeRows.join("")}</tbody></table>`;
+    el("viewer-body").innerHTML = topHtml + `<table class="code-table"><tbody>${codeRows.join("")}</tbody></table>`;
     if (line) {
       const tr = document.getElementById(`L${line}`);
       if (tr) tr.scrollIntoView({ block: "center" });
     }
   } catch (err) {
-    el("viewer-body").innerHTML = matrixHtml + `<div class="empty-state">Could not load ${esc(src)}: ${esc(err.message)}</div>`;
+    el("viewer-body").innerHTML = topHtml + `<div class="empty-state">Could not load ${esc(src)}: ${esc(err.message)}</div>`;
   }
 }
 
@@ -252,6 +316,8 @@ async function init() {
   state.fm = createFieldMap(catalog.fields);
   state.repo = resolveRepo(catalog);
   el("repo-link").href = state.repo.repoUrl;
+  const docsLink = el("docs-link");
+  if (docsLink) docsLink.href = state.repo.docsUrl;
   state.searchIndex = buildSearchIndex(catalog, state.fm);
 
   el("corpus-stats").textContent = `${catalog.rows.length.toLocaleString()} logical fns · ${catalog.binaries.length} builds`;
