@@ -63,7 +63,7 @@ extern int hack_nobsp_hit_ground_zero;  // set when the no-BSP ground fallback f
 extern int enablenonbspgroundhit;  // gate for that fallback
 extern int hitcheck_static_trimesh_parts;  // gate for the mesh half of the sweep
 
-static int NodeContainsGob(BSPNode* pNode, void* pData)
+static int NodeHasGob(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
@@ -307,21 +307,21 @@ void SceneBSPRemoveTiledata(Scene* pScene, const Vector& vTile)
     pNodeData->m_pTileData = 0;
 }
 
-static int NodeContainsLight(BSPNode* pNode, void* pData)
+static int NodeHasLight(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
     return pNode->m_pNodeData->m_lights.Contains(static_cast<PartLight*>(pData));
 }
 
-static int NodeContainsEmitter(BSPNode* pNode, void* pData)
+static int NodeHasEmitter(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
     return pNode->m_pNodeData->m_emitters.Contains(static_cast<PartEmitter*>(pData));
 }
 
-static int NodeContainsShadow(BSPNode* pNode, void* pData)
+static int NodeHasProjection(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
@@ -329,28 +329,28 @@ static int NodeContainsShadow(BSPNode* pNode, void* pData)
     return pNodeData->m_shadows.Contains(static_cast<PartShadow*>(pData)) || pNodeData->m_beams.Contains(static_cast<PartBeam*>(pData));
 }
 
-static int NodeContainsAABB(BSPNode* pNode, void* pData)
+static int NodeHasAABB(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
     return pNode->m_pNodeData->m_pPartAABB == static_cast<PartAABB*>(pData);
 }
 
-static int NodeContainsMesh(BSPNode* pNode, void* pData)
+static int NodeHasTriMesh(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
     return pNode->m_pNodeData->m_meshes.Contains(static_cast<PartTriMesh*>(pData));
 }
 
-static int NodeContainsTrigger(BSPNode* pNode, void* pData)
+static int NodeHasTrigger(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
     return pNode->m_pNodeData->m_parts.Contains(static_cast<PartTrigger*>(pData));
 }
 
-static int NodeContainsOtherPart(BSPNode* pNode, void* pData)
+static int NodeHasOther(BSPNode* pNode, void* pData)
 {
     if (pNode == 0)
         return 0;
@@ -426,19 +426,19 @@ void SceneBSPRemovePart(Scene* pScene, Part* pPart)
     pPart->GetWorld(vWorldPosition, qWorldOrientation);
 
     if (PartLight* pLight = pPart->AsPartLight()) {
-        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeContainsLight, pLight);
+        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeHasLight, pLight);
         nodedata* pNodeData = pNode->m_pNodeData;
         if (pNodeData->m_lights.Contains(pLight))
             pNodeData->m_lights.Remove(pLight);
         // Only the light arm reports to the LightManager.
         pScene->m_pLightManager->RemoveLight(pLight, false);
     } else if (PartEmitter* pEmitter = pPart->AsPartEmitter()) {
-        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeContainsEmitter, pEmitter);
+        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeHasEmitter, pEmitter);
         nodedata* pNodeData = pNode->m_pNodeData;
         if (pNodeData->m_emitters.Contains(pEmitter))
             pNodeData->m_emitters.Remove(pEmitter);
     } else if (PartProjection* pProjection = pPart->AsPartProjection()) {
-        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeContainsShadow, pProjection);
+        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeHasProjection, pProjection);
         nodedata* pNodeData = pNode->m_pNodeData;
         // A projection is either a shadow or a beam; one search covers both shared lists.
         if (void* pShadow = pProjection->AsPartShadow()) {
@@ -449,22 +449,22 @@ void SceneBSPRemovePart(Scene* pScene, Part* pPart)
                 pNodeData->m_beams.Remove(static_cast<PartBeam*>(pBeam));
         }
     } else if (PartAABB* pAABB = static_cast<PartAABB*>(pPart->AsPartAABB())) {
-        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeContainsAABB, pAABB);
+        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeHasAABB, pAABB);
         nodedata* pNodeData = pNode->m_pNodeData;
         if (pNodeData->m_pPartAABB == pAABB)
             pNodeData->m_pPartAABB = 0;
     } else if (PartTriMesh* pMesh = pPart->AsPartTriMesh()) {
-        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeContainsMesh, pMesh);
+        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeHasTriMesh, pMesh);
         nodedata* pNodeData = pNode->m_pNodeData;
         if (pNodeData->m_meshes.Contains(pMesh))
             pNodeData->m_meshes.Remove(pMesh);
     } else if (void* pTrigger = pPart->AsPartTrigger()) {
-        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeContainsTrigger, pTrigger);
+        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeHasTrigger, pTrigger);
         nodedata* pNodeData = pNode->m_pNodeData;
         if (pNodeData->m_parts.Contains(static_cast<PartTrigger*>(pTrigger)))
             pNodeData->m_parts.Remove(static_cast<PartTrigger*>(pTrigger));
     } else {
-        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeContainsOtherPart, pPart);
+        BSPNode* pNode = BSPSearch(pScene->m_pBSPRoot, vWorldPosition, NodeHasOther, pPart);
         nodedata* pNodeData = pNode->m_pNodeData;
         if (pNodeData->m_otherParts.Contains(pPart))
             pNodeData->m_otherParts.Remove(pPart);
@@ -489,7 +489,7 @@ void SceneBSPRemoveGob(Scene* pScene, Gob* pGob)
     if (pRoot == 0)
         return;
 
-    BSPNode* pNode = BSPSearch(pRoot, pGob->m_vPosition, NodeContainsGob, pGob);
+    BSPNode* pNode = BSPSearch(pRoot, pGob->m_vPosition, NodeHasGob, pGob);
     if (pNode == 0)
         return;
 
@@ -2225,114 +2225,3 @@ static void ProcessParts(BSPNode* pNode, void* pData, List<Plane>& planes)
         countbinbucket++;
     }
 }
-
-#if KOTOR1
-int NodeHasAABB(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    return pNode->m_pNodeData->m_pPartAABB == static_cast<PartAABB*>(pData) ? 1 : 0;
-}
-
-int NodeHasLight(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    nodedata* pNodeData = pNode->m_pNodeData;
-    int nResult = 0;
-    for (int i = 0; i < pNodeData->m_lights.m_count; i++) {
-        if (pNodeData->m_lights.m_pData[i] == static_cast<PartLight*>(pData))
-            nResult++;
-    }
-    return nResult;
-}
-
-int NodeHasEmitter(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    nodedata* pNodeData = pNode->m_pNodeData;
-    int nResult = 0;
-    for (int i = 0; i < pNodeData->m_emitters.m_count; i++) {
-        if (pNodeData->m_emitters.m_pData[i] == static_cast<PartEmitter*>(pData))
-            nResult++;
-    }
-    return nResult;
-}
-
-int NodeHasProjection(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    nodedata* pNodeData = pNode->m_pNodeData;
-    for (int i = 0; i < pNodeData->m_shadows.m_count; i++) {
-        if (pNodeData->m_shadows.m_pData[i] == static_cast<PartShadow*>(pData))
-            return 1;
-    }
-    for (int i = 0; i < pNodeData->m_beams.m_count; i++) {
-        if (pNodeData->m_beams.m_pData[i] == static_cast<PartBeam*>(pData))
-            return 1;
-    }
-    return 0;
-}
-
-int NodeHasTriMesh(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    nodedata* pNodeData = pNode->m_pNodeData;
-    int nResult = 0;
-    for (int i = 0; i < pNodeData->m_meshes.m_count; i++) {
-        if (pNodeData->m_meshes.m_pData[i] == static_cast<PartTriMesh*>(pData))
-            nResult++;
-    }
-    return nResult;
-}
-
-int NodeHasTrigger(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    nodedata* pNodeData = pNode->m_pNodeData;
-    int nResult = 0;
-    for (int i = 0; i < pNodeData->m_parts.m_count; i++) {
-        if (pNodeData->m_parts.m_pData[i] == static_cast<PartTrigger*>(pData))
-            nResult++;
-    }
-    return nResult;
-}
-
-int NodeHasOther(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    nodedata* pNodeData = pNode->m_pNodeData;
-    int nResult = 0;
-    for (int i = 0; i < pNodeData->m_otherParts.m_count; i++) {
-        if (pNodeData->m_otherParts.m_pData[i] == static_cast<Part*>(pData))
-            nResult++;
-    }
-    return nResult;
-}
-
-int NodeHasGob(BSPNode* pNode, void* pData)
-{
-    if (pNode == 0)
-        return 0;
-
-    nodedata* pNodeData = pNode->m_pNodeData;
-    int nResult = 0;
-    for (int i = 0; i < pNodeData->m_gobs.m_count; i++) {
-        if (pNodeData->m_gobs.m_pData[i] == static_cast<Gob*>(pData))
-            nResult++;
-    }
-    return nResult;
-}
-#endif
