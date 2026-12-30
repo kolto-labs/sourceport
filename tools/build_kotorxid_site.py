@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-import csv
 from datetime import datetime, timezone
 import html
 import json
@@ -16,6 +15,15 @@ import shutil
 import subprocess
 import sys
 import time
+
+from kotorxid_store import (
+    addr_key,
+    group_rows_by_logical_id,
+    iter_tsv,
+    load_binaries,
+    parse_int,
+    read_tsv,
+)
 
 GITHUB_REMOTE_RE = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 VALID_CLASS_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*$")
@@ -81,43 +89,26 @@ def detect_branch() -> str:
     return os.environ.get("GITHUB_REF_NAME", "").strip() or "main"
 
 
-def read_tsv(path: Path) -> list[dict[str, str]]:
-    if not path.is_file():
-        return []
-    with path.open("r", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
-
-
 def index_kotorxid(
     data_dir: Path,
     repo_slug: str = "",
     branch: str = "main",
 ) -> dict:
-    bin_rows = read_tsv(data_dir / "binaries.tsv")
-    lf_rows = read_tsv(data_dir / "logical_functions.tsv")
-    id_rows = read_tsv(data_dir / "identities.tsv")
-    edge_rows = read_tsv(data_dir / "logical_call_edges.tsv")
-    cw_rows = read_tsv(data_dir / "sourceport_crosswalk.tsv")
-    rec_rows = read_tsv(data_dir / "recovered_c.tsv")
-    shared_k1_rows = read_tsv(data_dir / "shared_k1_targets.tsv")
-    transfer_rows = read_tsv(data_dir / "supplemental_transfers.tsv")
-    conv_rows = read_tsv(data_dir / "func_conventions.tsv")
+    bin_catalog = load_binaries(data_dir)
+    bin_id_to_idx = bin_catalog.id_to_idx
+    binaries = [
+        {
+            "id": b["id"],
+            "slug": b["slug"],
+            "game": b["game"],
+            "platform": b["platform"],
+            "arch": b["arch"],
+            "bits": b["bits"],
+        }
+        for b in bin_catalog.rows
+    ]
 
-    binaries: list[dict] = []
-    bin_id_to_idx: dict[int, int] = {}
-    for r in bin_rows:
-        bid = int(r["id"])
-        bin_id_to_idx[bid] = len(binaries)
-        binaries.append(
-            {
-                "id": bid,
-                "slug": r["slug"],
-                "game": r["game"],
-                "platform": r["platform"],
-                "arch": r["arch"],
-                "bits": int(r["bits"]) if r.get("bits") else 0,
-            }
-        )
+    lf_rows = read_tsv(data_dir / "logical_functions.tsv")
 
     # Map logical_id -> dense index 0..N-1
     lid_to_idx: dict[int, int] = {}
@@ -138,61 +129,53 @@ def index_kotorxid(
             src_files.append(path)
         return src_to_idx[path]
 
-    # Group per-build identities by logical_id (and keep (binary_id, addr) -> logical_id for conventions)
+    # Group per-build identities by logical_id (and keep canonical (binary_id, addr) -> logical_id)
     by_lid_ident: dict[int, list[list]] = defaultdict(list)
     bin_addr_to_lid: dict[tuple[int, str], int] = {}
-    for r in id_rows:
-        lid = int(r["logical_id"])
-        bid = int(r["binary_id"])
-        bidx = bin_id_to_idx.get(bid)
-        if bidx is None:
-            continue
-        conf_pct = int(round(float(r["confidence"]) * 100)) if r.get("confidence") else 0
-        addr = r["addr"]
-        by_lid_ident[lid].append([bidx, addr, conf_pct, r.get("method", "")])
-        bin_addr_to_lid[(bid, addr.lower())] = lid
+    for lid, id_group in group_rows_by_logical_id(iter_tsv(data_dir / "identities.tsv")).items():
+        for r in id_group:
+            bid = parse_int(r.get("binary_id", ""), -1)
+            bidx = bin_id_to_idx.get(bid)
+            if bidx is None:
+                continue
+            conf_pct = int(round(float(r["confidence"]) * 100)) if r.get("confidence") else 0
+            addr = r["addr"]
+            by_lid_ident[lid].append([bidx, addr, conf_pct, r.get("method", "")])
+            bin_addr_to_lid[addr_key(bid, addr)] = lid
 
     # Group sourceport crosswalk sites by logical_id
     by_lid_cw: dict[int, list[tuple[str, int, str, str]]] = defaultdict(list)
-    for r in cw_rows:
-        lid_s = r.get("logical_id", "").strip()
-        if not lid_s:
-            continue
-        lid = int(lid_s)
-        line_no = int(r["line"]) if r.get("line", "").isdigit() else 0
-        by_lid_cw[lid].append((r["src"], line_no, r["mangled"], r["game"]))
+    for lid, cw_group in group_rows_by_logical_id(
+        iter_tsv(data_dir / "sourceport_crosswalk.tsv")
+    ).items():
+        for r in cw_group:
+            by_lid_cw[lid].append((r["src"], parse_int(r.get("line", ""), 0), r["mangled"], r["game"]))
 
     # Group canonical recovered-C entries by logical_id
     by_lid_rec: dict[int, list[list]] = defaultdict(list)
-    for r in rec_rows:
-        lid_s = r.get("logical_id", "").strip()
-        if not lid_s:
-            continue
-        lid = int(lid_s)
-        bid = int(r["binary_id"]) if r.get("binary_id", "").isdigit() else -1
-        bidx = bin_id_to_idx.get(bid, -1)
-        size_v = int(r["size"]) if r.get("size", "").isdigit() else 0
-        by_lid_rec[lid].append(
-            [
-                bidx,
-                r.get("addr", ""),
-                r.get("name", ""),
-                size_v,
-                r.get("convention", ""),
-                (r.get("source_sha256", "") or "")[:12],
-                r.get("verification_status", ""),
-            ]
-        )
+    for lid, rec_group in group_rows_by_logical_id(iter_tsv(data_dir / "recovered_c.tsv")).items():
+        for r in rec_group:
+            bid = parse_int(r.get("binary_id", ""), -1)
+            bidx = bin_id_to_idx.get(bid, -1)
+            size_v = parse_int(r.get("size", ""), 0)
+            by_lid_rec[lid].append(
+                [
+                    bidx,
+                    r.get("addr", ""),
+                    r.get("name", ""),
+                    size_v,
+                    r.get("convention", ""),
+                    (r.get("source_sha256", "") or "")[:12],
+                    r.get("verification_status", ""),
+                ]
+            )
 
     # Group K1 shared target sites by logical_id (compact single summary tuple per logical_id)
     by_lid_k1s: dict[int, list] = {}
-    for r in shared_k1_rows:
-        lid_s = r.get("logical_id", "").strip()
-        if not lid_s:
-            continue
-        lid = int(lid_s)
-        if lid in by_lid_k1s:
-            continue
+    for lid, k1_group in group_rows_by_logical_id(
+        iter_tsv(data_dir / "shared_k1_targets.tsv")
+    ).items():
+        r = k1_group[0]
         c_rep_cnt = len([x for x in (r.get("c_representation_ids") or "").split(";") if x])
         pkg_c_cnt = len([x for x in (r.get("package_c_ids") or "").split(";") if x])
         by_lid_k1s[lid] = [
@@ -205,37 +188,35 @@ def index_kotorxid(
 
     # Group Windows supplemental transfer receipts by logical_id
     by_lid_tr: dict[int, list[list]] = defaultdict(list)
-    for r in transfer_rows:
-        lid_s = r.get("logical_id", "").strip()
-        if not lid_s:
-            continue
-        lid = int(lid_s)
-        by_lid_tr[lid].append(
-            [
-                r.get("target_package", ""),
-                r.get("target_address", ""),
-                r.get("verdict", ""),
-                r.get("basis", ""),
-                (r.get("source_sha256", "") or "")[:12],
-            ]
-        )
+    for lid, tr_group in group_rows_by_logical_id(
+        iter_tsv(data_dir / "supplemental_transfers.tsv")
+    ).items():
+        for r in tr_group:
+            by_lid_tr[lid].append(
+                [
+                    r.get("target_package", ""),
+                    r.get("target_address", ""),
+                    r.get("verdict", ""),
+                    r.get("basis", ""),
+                    (r.get("source_sha256", "") or "")[:12],
+                ]
+            )
 
-    # Group derived calling conventions by logical_id via (binary_id, addr)
+    # Group derived calling conventions by logical_id via canonical (binary_id, normalized_addr)
     by_lid_conv: dict[int, list[list]] = defaultdict(list)
-    for r in conv_rows:
-        bid_s = r.get("binary_id", "").strip()
-        if not bid_s.isdigit():
-            continue
-        bid = int(bid_s)
+    for r in iter_tsv(data_dir / "func_conventions.tsv"):
+        bid = parse_int(r.get("binary_id", ""), -1)
         bidx = bin_id_to_idx.get(bid)
         if bidx is None:
             continue
         addr = r.get("addr", "")
-        lid = bin_addr_to_lid.get((bid, addr.lower()))
+        lid = bin_addr_to_lid.get(addr_key(bid, addr))
         if lid is None:
             continue
-        sb = int(r["stack_bytes"]) if r.get("stack_bytes", "").lstrip("-").isdigit() else None
-        fn = int(r["fastcall_n"]) if r.get("fastcall_n", "").lstrip("-").isdigit() else None
+        sb_raw = (r.get("stack_bytes") or "").strip()
+        fn_raw = (r.get("fastcall_n") or "").strip()
+        sb = parse_int(sb_raw, 0) if sb_raw and sb_raw.lstrip("-").isdigit() else None
+        fn = parse_int(fn_raw, 0) if fn_raw and fn_raw.lstrip("-").isdigit() else None
         by_lid_conv[lid].append(
             [
                 bidx,
@@ -249,14 +230,14 @@ def index_kotorxid(
         )
 
     for idx, r in enumerate(lf_rows):
-        lid_to_idx[int(r["logical_id"])] = idx
+        lid_to_idx[parse_int(r["logical_id"])] = idx
 
     # Build direct callees & callers in dense index space
     callees: list[list[int]] = [[] for _ in lf_rows]
     callers: list[list[int]] = [[] for _ in lf_rows]
-    for r in edge_rows:
-        ci = lid_to_idx.get(int(r["caller_logical_id"]))
-        ti = lid_to_idx.get(int(r["callee_logical_id"]))
+    for r in iter_tsv(data_dir / "logical_call_edges.tsv"):
+        ci = lid_to_idx.get(parse_int(r["caller_logical_id"], -1))
+        ti = lid_to_idx.get(parse_int(r["callee_logical_id"], -1))
         if ci is None or ti is None or ci == ti:
             continue
         if len(callees[ci]) < MAX_EDGES_PER_NODE:
@@ -268,7 +249,7 @@ def index_kotorxid(
     by_cls_idx: dict[int, list[int]] = defaultdict(list)
     rows: list[list] = []
     for idx, r in enumerate(lf_rows):
-        lid = int(r["logical_id"])
+        lid = parse_int(r["logical_id"])
         cls_idx = get_cls(normalize_class_name(r.get("canon_class", "")))
         if cls_idx:
             by_cls_idx[cls_idx].append(idx)
