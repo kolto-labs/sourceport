@@ -127,6 +127,10 @@ public:
     void FadeAndStop(uint32_l_t nMilliseconds);
     void SetPriorityGroup(unsigned char nGroup);
     unsigned char GetPriorityGroup() { return m_nPriorityGroup; }
+#if KOTOR1
+    CResRef*      GetFilePlaying();
+    unsigned char GetPriorityGroupIndex();
+#endif
 };
 #if KOTOR1
 K2_LAYOUT_ASSERT(sizeof(CExoStreamingSoundSourceInternal) == 0xc8, "K1 CExoStreamingSoundSource ctor @0x67b4fc: operator new(0xc8)");

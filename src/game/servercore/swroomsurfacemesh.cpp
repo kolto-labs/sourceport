@@ -1601,3 +1601,10 @@ void CSWRoomSurfaceMesh::AddCrossing(const Vector& segStart, const Vector& dir,
     m_aCrossingEdges.Insert(value, i);
     outCount++;
 }
+
+#if KOTOR1
+void CSWRoomSurfaceMesh::SetOrientation(const Quaternion& qOrientation)
+{
+    m_rotation = qOrientation;
+}
+#endif

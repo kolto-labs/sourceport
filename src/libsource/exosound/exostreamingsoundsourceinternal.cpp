@@ -1200,3 +1200,15 @@ DoCreate:
     }
 }
 #endif
+
+#if KOTOR1
+CResRef* CExoStreamingSoundSourceInternal::GetFilePlaying()
+{
+    return &m_resRef;
+}
+
+unsigned char CExoStreamingSoundSourceInternal::GetPriorityGroupIndex()
+{
+    return m_nPriorityGroup;
+}
+#endif

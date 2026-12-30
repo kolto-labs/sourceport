@@ -207,6 +207,9 @@ public:
 
     int SetRoomAdjacency(CSWRoomSurfaceMesh* pOther, int myRoomId, int otherRoomId,
                          const Vector& min, const Vector& max);
+#if KOTOR1
+    void SetOrientation(const Quaternion& qOrientation);
+#endif
 
 #if KOTOR1  // K1 holds the pointer in a CAlignedArray<int>
     CAlignedArray<int> m_paTriAdjacency;
