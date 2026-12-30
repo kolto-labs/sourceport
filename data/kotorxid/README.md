@@ -14,7 +14,7 @@ It powers the static GitHub Pages [**kotorxid Explorer**](https://kolto-labs.git
 | `logical_call_edges.tsv` | 231,321 | `caller_logical_id`, `callee_logical_id` | Deduplicated logical caller -> callee graph across K1/K2 builds. |
 | `types.tsv` | 5,959 | `binary_id`, `name`, `kind`, `size`, `n_fields` | Struct/class layout sizes and field counts (no raw C struct dumps). |
 | `sourceport_crosswalk.tsv` | 15,133 | `game`, `mangled`, `src`, `line`, `elf_addr`, `warehouse_addr`, `logical_id`, `confidence`, `method` | Live mapping from `docs/fnindex.tsv` C++ marker sites to `kotorxid` logical IDs (15,023 matched; Android ARM64 `binary_id=2` for K1 and `binary_id=13` for K2; `warehouse VA = ELF VA + 0x100000`). |
-| `recovered_c.tsv` | 1,300 | `logical_id`, `binary_id`, `program`, `addr`, `name`, `size`, `convention`, `source_sha256`, `verification_status` | Canonical KotOR `real_c=1` recovered-C inventory (K1/K2 builds only; excludes Jade Empire and non-KotOR binaries; no host filesystem paths). |
+| `recovered_c.tsv` | 1,300 | `logical_id`, `binary_id`, `program`, `addr`, `name`, `size`, `convention`, `source_sha256`, `verification_status` | Canonical KotOR `real_c=1` recovered-C inventory (K1/K2 builds only; excludes non-KotOR binaries; no host filesystem paths). |
 | `shared_k1_targets.tsv` | 13,249 | `logical_id`, `game`, `mangled`, `source`, `elf_address`, `target_address`, `warehouse_func_id`, `status`, `c_representation_ids`, `package_c_ids` | Shared-source K1 symbol candidates mapped to `docs/fnindex.tsv` C++ sites. |
 | `unindexed_c_leads.tsv` | 924 | `logical_id`, `target_binary_id`, `target_address`, `target_name`, `c_representation_id`, `identity_confidence`, `identity_method`, `status` | Unindexed KotOR recovered-C leads linked to Android K1/K2 targets (excludes private host paths). |
 | `supplemental_transfers.tsv` | 2,515 | `logical_id`, `target_package`, `target_address`, `source_gog_address`, `symbol`, `basis`, `verdict`, `source_integrity`, `source_sha256`, `receipt_sha256`, `target_image_sha256`, `claim` | Exact KotOR Windows unit-transfer verification receipts (SHA-256 hashes and verdicts only; no host paths or C source bodies). |
@@ -26,7 +26,7 @@ It powers the static GitHub Pages [**kotorxid Explorer**](https://kolto-labs.git
 Consistent with this repository's `LICENSE` (CC0 1.0 Universal), `README.md`, and `BUILDING.md`:
 
 - **Included:** factual cross-build identity indices, virtual addresses, symbol names, type sizes and provenance, derived calling conventions, logical call edges, and cryptographic receipt hashes (`source_sha256`, `receipt_sha256`, `target_image_sha256`).
-- **Explicitly excluded:** copyrighted game assets, retail executables/libraries/OBBs/APKs/fonts, `.byte` machine-code reconstructions, Ghidra `.rep`/`.gpr` binary databases, raw decompiler C dumps or recovered C bodies, DRM-encrypted or non-KotOR binaries (such as Jade Empire), and local host filesystem paths.
+- **Explicitly excluded:** copyrighted game assets, retail executables/libraries/OBBs/APKs/fonts, `.byte` machine-code reconstructions, Ghidra `.rep`/`.gpr` binary databases, raw decompiler C dumps or recovered C bodies, DRM-encrypted or non-KotOR binaries, and local host filesystem paths.
 
 ## CLI usage
 
