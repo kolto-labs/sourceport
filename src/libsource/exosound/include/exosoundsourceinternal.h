@@ -90,6 +90,9 @@ public:
     // This class's own resource demand, not CRes::Demand.
     int  Demand();
     void SetOneShotDelay(unsigned int nDelay);
+#if KOTOR1
+    unsigned int GetOneShotDelay();
+#endif
     void SetPitchVariance(float fVariance);
     void SetVolume(unsigned char nVolume, int a, float f);
     void SetPosition(const Vector& vPosition);

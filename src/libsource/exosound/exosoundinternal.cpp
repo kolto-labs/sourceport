@@ -1226,6 +1226,16 @@ float CExoSoundInternal::GetDialogVolume(int bRaw)
 {
     return bRaw ? m_fDialogVolumeRaw : m_fDialogVolume;
 }
+
+float CExoSoundInternal::GetDesiredAmbientScale()
+{
+    return m_fDesiredAmbientScale;
+}
+
+int CExoSoundInternal::DesiredEnvironment()
+{
+    return m_nDesiredEnvironment;
+}
 #endif
 
 void CExoSoundInternal::AddToPlayingList(CExoSoundSourceInternal* pSource)
@@ -2494,3 +2504,10 @@ CPriorityGroup::CPriorityGroup()
 CPriorityGroup::~CPriorityGroup()
 {
 }
+
+#if KOTOR1
+unsigned char CPriorityGroup::GetMaxPlayer()
+{
+    return m_nMaxPlaying;
+}
+#endif

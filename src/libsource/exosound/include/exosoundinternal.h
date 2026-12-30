@@ -117,6 +117,8 @@ public:
     float GetMusicVolume(int bRaw);
     float GetSoundEffectVolume(int bRaw);
     float GetDialogVolume(int bRaw);
+    float GetDesiredAmbientScale();
+    int   DesiredEnvironment();
 #endif
     void ApplyNewVolume(int a);
     void Test2D3DBias();

@@ -483,6 +483,9 @@ public:
 
     void SetBackground(const CResRef& resRef);
     void SetVisible(int flag);
+#if KOTOR1
+    void SetPanelAlpha(float fAlpha);
+#endif
     CSWGuiControl* GetControl(int nId);
 #if !KOTOR1
     void AddExtraBorderPanel(CSWGuiManager* pGuiManager, CExoString name);
