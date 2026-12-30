@@ -28,6 +28,33 @@ Consistent with this repository's `LICENSE` (CC0 1.0 Universal), `README.md`, an
 - **Included:** factual cross-build identity indices, virtual addresses, symbol names, type sizes and provenance, derived calling conventions, logical call edges, and cryptographic receipt hashes (`source_sha256`, `receipt_sha256`, `target_image_sha256`).
 - **Explicitly excluded:** copyrighted game assets, retail executables/libraries/OBBs/APKs/fonts, `.byte` machine-code reconstructions, Ghidra `.rep`/`.gpr` binary databases, raw decompiler C dumps or recovered C bodies, DRM-encrypted or non-KotOR binaries (such as Jade Empire), and local host filesystem paths.
 
+## CLI usage
+
+Query the committed TSV tables directly with the zero-dependency Python 3 CLI (`tools/kotorxid.py`); no SQLite database or external packages are required:
+
+```bash
+# Dataset summary across all 12 TSVs
+python3 tools/kotorxid.py stats
+
+# Lookup by logical_id, hex address, class/method substring, or mangled symbol
+python3 tools/kotorxid.py lookup CClientExoApp::GetCharacterFileBuffer
+python3 tools/kotorxid.py lookup 16600
+python3 tools/kotorxid.py lookup 0x601a14
+
+# Cycle-safe call-graph traversal (--depth 1..3)
+python3 tools/kotorxid.py callers 16600 --depth 2 --limit 25
+python3 tools/kotorxid.py callees 16600 --depth 1
+
+# Search struct/class layouts and donor provenance
+python3 tools/kotorxid.py types CSWSCreature --limit 5
+
+# List unindexed recovered-C leads (optionally filtered by --status)
+python3 tools/kotorxid.py leads --limit 5
+python3 tools/kotorxid.py leads --status compile_pending --limit 10
+```
+
+Every subcommand accepts `--json` for machine-readable output, and `--data-dir <path>` overrides the default `data/kotorxid` directory.
+
 ## Regenerating
 
 ```bash
