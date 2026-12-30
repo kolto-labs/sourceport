@@ -18,9 +18,45 @@ import sys
 import time
 
 GITHUB_REMOTE_RE = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
+VALID_CLASS_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*$")
+OBJC_CATEGORY_RE = re.compile(r"^objc::Categories::([A-Za-z_][A-Za-z0-9_]*)\([^()]*\)$")
 SRC_EXTS = frozenset({".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"})
 MAX_EDGES_PER_NODE = 24
 MAX_SIMILAR = 6
+
+
+def normalize_class_name(raw: str) -> str:
+    """Normalize a raw Ghidra canon_class value into a clean C++ class/namespace or ''."""
+    s = (raw or "").strip()
+    if not s:
+        return ""
+
+    # Strip macOS/iOS dylib or framework path prefixes; drop bare library paths.
+    if s.startswith("/"):
+        if "::" not in s:
+            return ""
+        s = s.split("::", 1)[1].strip()
+
+    # Strip anonymous namespace fragments; drop bare anonymous namespace entries.
+    for prefix in ("(anonymous namespace)::", "namespace)::"):
+        if s.startswith(prefix):
+            s = s[len(prefix) :].strip()
+            break
+    if s in ("namespace)", "(anonymous namespace)"):
+        return ""
+
+    # Strip leading pointer marker or glued return-type pointer prefix (e.g. *CExoResMan, CAurObject*Scene).
+    if "*" in s:
+        s = s.rsplit("*", 1)[-1].strip()
+
+    # Unwrap Objective-C category notation (e.g. objc::Categories::NSString(Base64) -> NSString).
+    m_objc = OBJC_CATEGORY_RE.match(s)
+    if m_objc:
+        s = m_objc.group(1)
+
+    if not VALID_CLASS_RE.match(s):
+        return ""
+    return s
 
 
 def detect_repo_slug(repo_root: Path) -> str:
@@ -140,7 +176,7 @@ def index_kotorxid(
     rows: list[list] = []
     for idx, r in enumerate(lf_rows):
         lid = int(r["logical_id"])
-        cls_idx = get_cls(r.get("canon_class", ""))
+        cls_idx = get_cls(normalize_class_name(r.get("canon_class", "")))
         if cls_idx:
             by_cls_idx[cls_idx].append(idx)
         cw = by_lid_cw.get(lid, [])
